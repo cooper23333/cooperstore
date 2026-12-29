@@ -205,7 +205,7 @@ function orderRow(o) {
 
   const paid = o.payStatus === 'success';
   const kind = paid ? ['Оплачено', 'green'] : {
-    'Оплата при отриманні': ['Післяплата', 'amber'], 'Оплата картою': ['Карта', 'green'], 'Оплата на рахунок': ['Рахунок', 'blue'], 'Частинами monobank': ['Частинами', 'violet'],
+    'Оплата при отриманні': ['Післяплата', 'amber'], 'Оплата monobank': ['monobank', 'green'], 'Оплата картою': ['Карта', 'green'], 'Оплата на рахунок': ['Рахунок', 'blue'], 'Частинами monobank': ['Частинами', 'violet'],
   }[o.pay] || [o.pay || '—', 'blue'];
   const pill = el('span', kind[0], 'pill ' + kind[1]);
   pill.title = o.invoiceId ? (paid ? 'Оплачено ' + money(o.paid) : 'monobank: ще не оплачено') : o.pay;

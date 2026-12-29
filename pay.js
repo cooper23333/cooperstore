@@ -5,7 +5,7 @@ const store = require('./store');
 
 const API = process.env.MONO_URL || 'https://api.monobank.ua/api/merchant/invoice/';
 const TOKEN = (process.env.MONO_TOKEN || '').trim();
-const ONLINE = new Set(['Apple Pay', 'Google Pay', 'Оплата картою']);
+const ONLINE = new Set(['Оплата monobank', 'Apple Pay', 'Google Pay', 'Оплата картою']);
 const PENDING = new Set(['created', 'processing', 'hold']);
 
 async function call(path, payload) {

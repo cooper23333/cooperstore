@@ -570,7 +570,7 @@ html body dialog.sharebox button.sclose{position:absolute;top:10px;right:10px;wi
 <footer>
 <div><h3>Про компанію</h3><p>Інтернет-магазин «Kontora Systems»</p><p>ФОП Купровський Роман Іванович</p><p>ІПН/ЄДРПОУ: 3301503899</p><p>Телефон: <a href="tel:+380732796755" style="color:inherit">+380 73 279 6755</a></p><p>Email: <a href="mailto:kontorasystems@gmail.com" style="color:inherit">kontorasystems@gmail.com</a></p></div>
 <div><h3>Графік роботи</h3><p>Пн–Нд: 9:00–18:00</p><p>Відправка щодня до 17:00</p></div>
-<div><h3>Методи оплати</h3><p>Apple Pay</p><p>Google Pay</p><p class="pm"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Оплата картою</p><p class="pm"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v11h14V10M10 21v-6h4v6"/></svg>Оплата на рахунок</p><p class="pm"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M5 12h.01M19 12h.01"/></svg>Оплата при отриманні</p><p class="pm"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>Оплата частинами monobank</p></div>
+<div><h3>Методи оплати</h3><p>Apple Pay</p><p>Google Pay</p><p class="pm"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Оплата monobank</p><p class="pm"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v11h14V10M10 21v-6h4v6"/></svg>Оплата на рахунок</p><p class="pm"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M5 12h.01M19 12h.01"/></svg>Оплата при отриманні</p><p class="pm"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>Оплата частинами monobank</p></div>
 </footer>
 <script>
 const P=[
@@ -795,7 +795,7 @@ async function orderDone(text,lines,way,payIcon,pay,sum){
   const q=(l.match(/× (\d+)/)||[])[1]||1,c=el('div','','chip');c.innerHTML=p[3];c.title=p[0];c.append(el('b','×'+q));items.append(c);
  }
  const meta=el('div','','chosen'),d=el('span','🚚 '+way,'tag'),m=el('span','','tag');
- if(payIcon)m.append(payIcon.cloneNode(true));if(pay==='Apple Pay')m.append(logo('apple'));else if(pay==='Google Pay')m.append(logo('google'));m.append(pay);meta.append(d,m,el('span',money(sum),'tag'));
+ if(payIcon)m.append(payIcon.cloneNode(true));if(pay==='Оплата monobank')m.append(logo('plata'));m.append(pay);meta.append(d,m,el('span',money(sum),'tag'));
  const msg=el('p','Ваше замовлення буде невдовзі відправлено','donemsg'),acts=el('div','','acts');
  dlg.replaceChildren(xBtn(),el('h2','Дякуємо!','ctitle'),turtle,msg,items,meta,acts);dlg.scrollTop=0;
  // замовлення йде на сервер одразу, щоб не загубилося, якщо вікно закриють
@@ -803,7 +803,7 @@ async function orderDone(text,lines,way,payIcon,pay,sum){
  const payload={text,pay,delivery:{way,city:me.addr,post:me.post},customer:{name:me.name,surname:me.surname,middle:me.middle,phone:me.phone},
   items:lines.map(l=>{const i=P.findIndex(x=>l.includes('[арт. '+x[6]+']'));return i<0?null:{i,sku:P[i][6],qty:+(l.match(/× (\d+)/)||[])[1]||1}}).filter(Boolean)};
  const payButton=url=>{const a=el('a','','paylink mono');a.href=url;a.append(el('span','Перейти до оплати'),logo('plata'));acts.prepend(a);msg.textContent='Замовлення оформлено. Залишилось оплатити.'};
- const post=async()=>{try{const r=await fetch('/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!r.ok)return false;const j=await r.json();if(j.sent!==true)return false;if(j.id)me.srv={...me.srv,[entry]:{id:j.id,t:j.token,payUrl:j.payUrl}};if(j.payUrl)payButton(j.payUrl);me.sent=[entry,...(me.sent||[])].slice(0,10);store();return true}catch(e){return false}};
+ const post=async()=>{try{const r=await fetch('/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!r.ok)return false;const j=await r.json();if(j.sent!==true)return false;if(j.id)me.srv={...me.srv,[entry]:{id:j.id,t:j.token,payUrl:j.payUrl}};if(j.payUrl){payButton(j.payUrl);msg.textContent='Переходимо до оплати…';setTimeout(()=>{location.href=j.payUrl},900)}me.sent=[entry,...(me.sent||[])].slice(0,10);store();return true}catch(e){return false}};
  let sending=post();
  const ok=btn('Підтвердити',async()=>{
   ok.disabled=true;
@@ -829,12 +829,11 @@ function checkout(lines,sum){
   else if(window.PAY_ONLINE)info.replaceChildren(logos('plata'),el('p','Після підтвердження замовлення з’явиться кнопка оплати на захищеній сторінці monobank. Сума: '+sum+' грн.'));
   else info.replaceChildren(el('p','Онлайн-оплата ще не підключена. Продавець надішле посилання на оплату ('+t+') після оформлення.'));
  }
- for(const n of [' Apple Pay','Google Pay','Оплата картою','Оплата на рахунок','Оплата при отриманні','Частинами monobank']){
-  const t=n.replace(' ',''),b=btn(t,()=>{pay=t;payInfo(t);[...pays.children].forEach(x=>x.classList.toggle('on',x===b))},'alt');pays.append(b)}
- const phonePay='<rect x="4" y="3" width="10" height="18" rx="2"/><path d="M17 8q3 4 0 8M20 6q4 6 0 12"/>';
- [phonePay,phonePay,'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>','<path d="M3 11l9-8 9 8M5 10v11h14V10M10 21v-6h4v6"/>','<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M5 12h.01M19 12h.01"/>','<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>'].forEach((d,k)=>pays.children[k].insertAdjacentHTML('afterbegin','<svg class="pi" viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>'));
- for(const [k,l] of [[0,'apple'],[1,'google']]){const x=pays.children[k];x.setAttribute('aria-label',x.textContent);x.replaceChildren(logo(l),el('small','Швидка оплата'))}
- pays.children[2].querySelector('svg').replaceWith(logos('visa','mc'));
+ // Картка, Apple Pay і Google Pay вибираються вже на сторінці monobank, тому тут одна кнопка
+ for(const t of ['Оплата monobank','Частинами monobank','Оплата на рахунок','Оплата при отриманні']){
+  const b=btn(t,()=>{pay=t;payInfo(t);[...pays.children].forEach(x=>x.classList.toggle('on',x===b))},'alt');pays.append(b)}
+ ['<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>','<path d="M3 11l9-8 9 8M5 10v11h14V10M10 21v-6h4v6"/>','<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M5 12h.01M19 12h.01"/>'].forEach((d,k)=>pays.children[k+1].insertAdjacentHTML('afterbegin','<svg class="pi" viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>'));
+ pays.children[0].replaceChildren(logo('plata'),el('span','Оплата monobank'),el('small','Картка, Apple Pay, Google Pay'));
  const ok=btn('Підтвердити замовлення',()=>{
   if(!/^\+380\d{9}$/.test(inputs[2].value.replace(/[\s()-]/g,''))){err.textContent='Введіть телефон у форматі +380XXXXXXXXX.';return}
   if(inputs.slice(0,5).some(i=>!i.value.trim())||!way||!pay){err.textContent='Заповніть усі поля та оберіть доставку й оплату.';return}
@@ -1270,7 +1269,9 @@ addEventListener('hashchange',route);addEventListener('popstate',route);route();
 Перейти до оплати=Перейти к оплате
 Оплачено=Оплачено
 Замовлення оформлено. Залишилось оплатити.=Заказ оформлен. Осталось оплатить.
-Швидка оплата=Быстрая оплата
+Оплата monobank=Оплата monobank
+Картка, Apple Pay, Google Pay=Карта, Apple Pay, Google Pay
+Переходимо до оплати…=Переходим к оплате…
 Відхилено=Отклонено
 Поширити=Поделиться
 Поширити товар=Поделиться товаром
