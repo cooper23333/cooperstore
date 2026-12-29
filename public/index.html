@@ -502,7 +502,7 @@ const BRANDS=["Anker", "AJAZZ", "Attack Shark", "AULA", "GameSir", "HTC", "Lenov
 let hue=COLORS[0];
 function price(p){const w=el('span');w.append(el('strong',money(p[2])));if(p[4]>p[2])w.append(el('s',p[4]+' грн','was'));return w}
 function shop(){
- const link=(c,sub)=>{const k=btn(c,()=>{cat=cat===c?'Усі':c;shop()},'alt'+(sub?' sub':'')+(c===cat?' on':''));k.dataset.k=c;const h=['Усі',...Object.entries(TREE).flatMap(([s,l])=>[s,...l]),...BRANDS].indexOf(c);k.style.setProperty('--c',['#7c4dff','#1e88ff','#e6458b','#e8781a','#17a05a','#0aa5b5','#a93fe0','#e0343c'][h%8]);const font={'Електроніка':'Inter','Краса та догляд':'Raleway','Для дому':'Nunito','Спорт і туризм':'Exo 2','Дитячі товари':'Jura','Іграшки та хобі':'Geologica','Для тварин':'Tektur','Авто':'Play'}[c];if(font){k.style.setProperty('font-family','"'+font+'",sans-serif','important');k.title='Шрифт: '+font}return k};
+ const link=(c,sub)=>{const k=btn(c,()=>{cat=cat===c?'Усі':c;shop()},'alt'+(sub?' sub':'')+(c===cat?' on':''));k.dataset.k=c;const h=['Усі',...Object.entries(TREE).flatMap(([s,l])=>[s,...l]),...BRANDS].indexOf(c);k.style.setProperty('--c',['#7c4dff','#1e88ff','#e6458b','#e8781a','#17a05a','#0aa5b5','#a93fe0','#e0343c'][h%8]);if(!BRANDS.includes(c)){k.style.setProperty('font-family','Nunito,sans-serif','important');k.style.fontWeight=700}return k};
  $('tabs').replaceChildren(...Object.entries(TREE).flatMap(([s,list])=>[link(s),...(cat===s||list.includes(cat)?list.map(x=>link(x,true)):[])]),el('h3','Бренди'),...BRANDS.map(b=>link(b,true)));
  const q=$('q').value.trim().toLowerCase();
  $('grid').replaceChildren(...P.map((p,i)=>{
