@@ -157,8 +157,6 @@ function fields(d) {
   };
 }
 const total = (list) => list.reduce((s, x) => s + x.price * x.qty, 0);
-// Знижка з подарунка: лише цілі 1–3%, незалежно від того, що надіслав браузер
-const giftPct = (v) => ([1, 2, 3].includes(v) ? v : 0);
 const due = (list, pct) => total(list) - Math.round(total(list) * (pct || 0) / 100);
 
 // Промокоди: видає продавець в адмінпанелі, відсоток знає лише сервер
@@ -182,10 +180,59 @@ async function createPromo(d, res) {
   send(res, 200, p);
 }
 
+// Коробки з подарунками: продавець задає кількість, відсотки й період; відсоток видає тільки сервер
+const dayNo = (d) => Date.parse(d + 'T00:00:00Z') / 864e5;
+// скільки коробок ще можна відкрити сьогодні (за рівномірного розподілу — частка за дні, що минули)
+function boxesLeft(c, today = kyivToday()) {
+  if (c.stopped || today < c.from || today > c.to) return 0;
+  const given = c.boxes.filter((b) => b.claimed).length;
+  const open = c.spread ? Math.ceil(c.boxes.length * (dayNo(today) - dayNo(c.from) + 1) / (dayNo(c.to) - dayNo(c.from) + 1)) : c.boxes.length;
+  return Math.max(0, Math.min(open, c.boxes.length) - given);
+}
+const activeCampaign = async () => (await store.campaigns()).find((c) => boxesLeft(c) > 0) || null;
+async function claimGift(id) {
+  const c = await activeCampaign();
+  if (!c || c.id !== id) return null;
+  const token = crypto.randomBytes(12).toString('hex');
+  const percent = await store.claimBox(c.id, token);
+  return percent ? { percent, token } : null;
+}
+// знижка з коробки діє ще 7 днів після закінчення періоду
+async function findGift(token) {
+  const b = token && await store.box(token);
+  return b && !b.used && dayNo(kyivToday()) <= dayNo(b.to) + 7 ? b : null;
+}
+async function createCampaign(d, res) {
+  const from = str(d.from, 10), to = str(d.to, 10), date = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(dayNo(v));
+  if (!date(from) || !date(to) || to < from) return send(res, 400, { error: 'Перевірте дати періоду' });
+  if (to < kyivToday()) return send(res, 400, { error: 'Цей період уже минув' });
+  const percents = [];
+  for (const g of Array.isArray(d.groups) ? d.groups.slice(0, 20) : []) {
+    const count = Number(g.count), percent = Number(g.percent);
+    if (!Number.isInteger(count) || count < 1 || !Number.isInteger(percent) || percent < 1 || percent > 50) return send(res, 400, { error: 'Кількість — від 1, знижка — від 1 до 50%' });
+    if (percents.length + count > 2000) return send(res, 400, { error: 'Не більше 2000 коробок за раз' });
+    for (let i = 0; i < count; i++) percents.push(percent);
+  }
+  if (!percents.length) return send(res, 400, { error: 'Додайте хоча б одну коробку' });
+  await store.addCampaign({ id: crypto.randomBytes(6).toString('hex'), from, to, newOnly: d.newOnly !== false, spread: d.spread !== false }, percents);
+  send(res, 200, { ok: true, count: percents.length });
+}
+// для адмінпанелі: підсумки замість окремих коробок
+async function campaignList() {
+  return (await store.campaigns()).map(({ boxes, ...c }) => ({
+    ...c, total: boxes.length, given: boxes.filter((b) => b.claimed).length, used: boxes.filter((b) => b.used).length,
+    groups: [...new Set(boxes.map((b) => b.percent))].sort((a, b) => a - b).map((percent) => {
+      const all = boxes.filter((b) => b.percent === percent);
+      return { percent, count: all.length, given: all.filter((b) => b.claimed).length };
+    }),
+  }));
+}
+
 async function addOrder(d, text) {
   const list = items(d.items, false, await prices(), await names());
   // подарунок і промокод не складаються: діє більша знижка, і лише тоді код витрачається
-  let discount = giftPct(d.gift), promo = '', promoFail = false;
+  const giftToken = str(d.giftToken, 40), gift = await findGift(giftToken);
+  let discount = gift ? gift.percent : 0, promo = '', promoFail = false, giftFail = !!giftToken && !gift;
   const code = promoCode(d.promo);
   if (code) {
     const p = await findPromo(code);
@@ -193,11 +240,13 @@ async function addOrder(d, text) {
     else if (p && await store.usePromo(code)) { discount = p.percent; promo = code; }
     else promoFail = true;
   }
+  // коробка витрачається, лише коли саме вона дала знижку
+  if (!promo && gift && !await store.useBox(giftToken)) { discount = 0; giftFail = true; }
   const saved = await store.add({
     createdAt: new Date().toISOString(), status: 'new', ...fields(d), items: list, discount, promo, total: due(list, discount),
-    text, ttn: '', note: promoFail ? 'Промокод ' + code + ' не спрацював' : '', token: crypto.randomBytes(12).toString('hex'),
+    text, ttn: '', note: promoFail ? 'Промокод ' + code + ' не спрацював' : giftFail ? 'Знижка з коробки не спрацювала' : '', token: crypto.randomBytes(12).toString('hex'),
   });
-  return Object.assign(saved, { promoFail });
+  return Object.assign(saved, { promoFail: promoFail || giftFail });
 }
 
 // Статуси для кабінету покупця: тільки за власним номером і секретним ключем замовлення
@@ -289,6 +338,12 @@ async function handle(req, res, url) {
       const [ov, ren, med] = await Promise.all([prices(), names(), media()]);
       return send(res, 200, CATALOG.map((x, i) => ({ i, sku: x.sku, name: nameOf(x, ren), ...priced(x, ov), changed: priced(x, ov).changed || Object.hasOwn(ren, x.sku), v: med[x.sku] && med[x.sku].photo ? med[x.sku].v : 0 })));
     }
+    if (p === '/admin/api/campaigns') return send(res, 200, await campaignList());
+    if (p === '/admin/api/campaign' && req.method === 'POST') {
+      const d = await body(req);
+      if (d.stop) { await store.stopCampaign(str(d.stop, 20)); return send(res, 200, { ok: true }); }
+      return await createCampaign(d, res);
+    }
     if (p === '/admin/api/promos') return send(res, 200, await store.promos());
     if (p === '/admin/api/promo' && req.method === 'POST') {
       const d = await body(req);
@@ -315,4 +370,4 @@ async function handle(req, res, url) {
 
 const skuAt = (i) => CATALOG[i] && CATALOG[i].sku;
 
-module.exports = { handle, findPromo, promoCode, addOrder, statuses, store, prices, names, skuAt, media };
+module.exports = { handle, activeCampaign, claimGift, findPromo, promoCode, addOrder, statuses, store, prices, names, skuAt, media };

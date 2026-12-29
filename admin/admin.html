@@ -19,7 +19,7 @@
 <div id="app" hidden>
   <header>
     <b class="brand">Kontora Systems <span>адмінпанель</span></b>
-    <nav id="nav" class="seg"><button type="button" id="t-orders">Замовлення</button><button type="button" id="t-goods">Товари</button><button type="button" id="t-promo">Промокоди</button></nav>
+    <nav id="nav" class="seg"><button type="button" id="t-orders">Замовлення</button><button type="button" id="t-goods">Товари</button><button type="button" id="t-promo">Промокоди</button><button type="button" id="t-boxes">Коробки</button></nav>
     <span class="top-acts"><button id="testpay" class="alt">Тест оплати 100 грн</button> <button id="reload" class="alt">Оновити</button> <a href="/" class="alt">Сайт</a> <button id="logout" class="alt">Вийти</button></span>
   </header>
   <p id="warn" hidden></p>
@@ -74,7 +74,24 @@
     <p id="pr-msg" role="status"></p>
     <div id="promos"></div>
   </section>
-</div>
+  <section id="p-boxes" class="box" hidden>
+    <h2>Коробки з подарунками</h2>
+    <form id="bform">
+      <div class="bdates">
+        <label>З якого числа<input id="bx-from" type="date" required></label>
+        <label>По яке<input id="bx-to" type="date" required></label>
+      </div>
+      <div id="bgroups"></div>
+      <button type="button" id="bx-add" class="alt">+ Ще коробки з іншим відсотком</button>
+      <label class="tick"><input type="checkbox" id="bx-spread" checked>Роздавати рівномірно по днях</label>
+      <label class="tick"><input type="checkbox" id="bx-new" checked>Тільки новим покупцям</label>
+      <p id="bx-sum"></p>
+      <button class="ok">Запустити коробки</button>
+    </form>
+    <p id="bx-msg" role="status"></p>
+    <div id="campaigns"></div>
+  </section>
+  </div>
 <dialog id="dlg"></dialog>
 <div id="print"></div>
 <script src="/admin/app.js"></script>

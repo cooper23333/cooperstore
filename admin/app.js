@@ -359,11 +359,72 @@ async function edit(o) {
 
 // Вкладки
 function tab(name) {
-  for (const t of ['orders', 'goods', 'promo']) { $('p-' + t).hidden = t !== name; $('t-' + t).classList.toggle('on', t === name); }
+  for (const t of ['orders', 'goods', 'promo', 'boxes']) { $('p-' + t).hidden = t !== name; $('t-' + t).classList.toggle('on', t === name); }
   if (name === 'goods') loadGoods();
   if (name === 'promo') loadPromos();
+  if (name === 'boxes') loadBoxes();
 }
 $('t-promo').onclick = () => tab('promo');
+$('t-boxes').onclick = () => tab('boxes');
+
+// Коробки: кількість і відсоток, період, скільки роздано
+const dmy = (v) => v.split('-').reverse().join('.');
+function boxSum() {
+  let n = 0;
+  for (const r of $('bgroups').children) n += Number(r.querySelector('.bx-count').value) || 0;
+  $('bx-sum').textContent = 'Всього коробок: ' + n;
+}
+function boxRow(count, percent) {
+  const row = el('div', '', 'bgroup');
+  const field = (title, cls, value, max) => {
+    const l = el('label', title), i = el('input', '', cls);
+    i.type = 'number'; i.min = 1; i.max = max; i.value = value; i.required = true; i.oninput = boxSum; l.append(i); return l;
+  };
+  const del = btn('✕', () => { if ($('bgroups').children.length > 1) { row.remove(); boxSum(); } }, 'alt');
+  del.title = 'Прибрати';
+  row.append(field('Скільки коробок', 'bx-count', count, 2000), field('Знижка в кожній, %', 'bx-pct', percent, 50), del);
+  $('bgroups').append(row);
+  boxSum();
+}
+boxRow(20, 3);
+$('bx-add').onclick = () => boxRow(5, 5);
+$('bx-from').value = new Date().toLocaleDateString('en-CA');
+$('bx-to').value = new Date(Date.now() + 13 * 864e5).toLocaleDateString('en-CA');
+$('bform').onsubmit = async (e) => {
+  e.preventDefault();
+  const groups = [...$('bgroups').children].map((r) => ({ count: Number(r.querySelector('.bx-count').value), percent: Number(r.querySelector('.bx-pct').value) }));
+  try {
+    const r = await api('campaign', { from: $('bx-from').value, to: $('bx-to').value, groups, spread: $('bx-spread').checked, newOnly: $('bx-new').checked });
+    $('bx-msg').textContent = 'Запущено коробок: ' + r.count;
+    loadBoxes();
+  } catch (err) { $('bx-msg').textContent = err.message; }
+};
+async function loadBoxes() {
+  let all;
+  try { all = await api('campaigns'); } catch (e) { alert(e.message); return; }
+  const today = new Date().toLocaleDateString('en-CA');
+  $('campaigns').replaceChildren(...all.map((c) => {
+    const state = c.stopped ? 'зупинено' : c.to < today ? 'завершено' : c.given >= c.total ? 'усі роздано' : c.from > today ? 'заплановано' : 'діє';
+    const card = el('div', '', 'camp' + (state === 'діє' || state === 'заплановано' ? '' : ' over'));
+    const top = el('div', '', 'ctop');
+    top.append(el('b', dmy(c.from) + ' — ' + dmy(c.to)), el('span', state, 'pill ' + (state === 'діє' ? 'green' : 'blue')));
+    const nums = el('div', '', 'cnums');
+    for (const [title, n] of [['Всього', c.total], ['Роздано', c.given], ['Використано в замовленнях', c.used], ['Залишилось', c.total - c.given]]) {
+      const x = el('div'); x.append(el('span', title), el('b', String(n))); nums.append(x);
+    }
+    card.append(top, nums, el('small', c.groups.map((g) => '−' + g.percent + '%: роздано ' + g.given + ' з ' + g.count).join(' · ')),
+      el('small', (c.spread ? 'рівномірно по днях' : 'без обмеження на день') + ', ' + (c.newOnly ? 'тільки новим покупцям' : 'усім покупцям')));
+    if (state === 'діє' || state === 'заплановано') {
+      card.append(btn('Зупинити', async () => {
+        if (!confirm('Зупинити роздачу? Уже отримані знижки лишаться чинними.')) return;
+        try { await api('campaign', { stop: c.id }); } catch (e) { alert(e.message); }
+        loadBoxes();
+      }, 'no'));
+    }
+    return card;
+  }));
+  if (!all.length) $('campaigns').replaceChildren(el('p', 'Коробки ще не запускались.', 'empty'));
+}
 
 // Промокоди: створити, скопіювати, видалити
 async function loadPromos() {

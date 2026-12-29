@@ -164,6 +164,26 @@ function promo(req, res) {
   });
 }
 
+// Коробки: чи є що роздавати, і відкриття коробки (не більше 5 на добу з однієї адреси)
+const opened = new Map();
+function gift(req, res) {
+  if (req.method !== 'POST') {
+    return admin.activeCampaign().then((c) => send(res, 200, c ? { id: c.id, newOnly: c.newOnly } : {}), () => send(res, 200, {}));
+  }
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',').pop().trim();
+  const now = Date.now(), times = (opened.get(ip) || []).filter((t) => now - t < 86400000);
+  if (times.length >= 5) return send(res, 429, {});
+  opened.set(ip, [...times, now]);
+  let body = '';
+  req.on('data', (d) => { body += d; if (body.length > 500) req.destroy(); });
+  req.on('end', async () => {
+    try {
+      const got = await admin.claimGift(String(JSON.parse(body).c));
+      send(res, got ? 200 : 404, got || {});
+    } catch (e) { send(res, 500, {}); }
+  });
+}
+
 async function photo(res, i) {
   try {
     const sku = admin.skuAt(i), m = sku && (await admin.media())[sku];
@@ -210,6 +230,7 @@ http.createServer((req, res) => {
   }
   if (url.pathname === '/order' && req.method === 'POST') return order(req, res);
   if (url.pathname === '/promo' && req.method === 'POST') return promo(req, res);
+  if (url.pathname === '/gift') return gift(req, res);
   if (url.pathname === '/' || url.pathname === '/index.html') return page(res, 200, HOME[0], HOME[1], SITE + '/');
   // /ua/назва-товару відкриває ту саму сторінку з власним заголовком
   const product = url.pathname.match(/^\/ua\/([a-z0-9-]+)\/?$/);

@@ -33,6 +33,25 @@ function fileStore() {
     },
     async names() { return db.names || {}; },
     async setNames(v) { db.names = v; save(); },
+    async campaigns() {
+      return (db.campaigns || []).map((c) => ({ ...c, boxes: c.boxes.map(({ percent, token, used }) => ({ percent, claimed: !!token, used })) })).reverse();
+    },
+    async addCampaign(c, percents) { db.campaigns = db.campaigns || []; db.campaigns.push({ ...c, stopped: false, boxes: percents.map((percent) => ({ percent, token: '', used: false })) }); save(); },
+    async stopCampaign(id) { const c = (db.campaigns || []).find((x) => x.id === id); if (c) c.stopped = true; save(); },
+    async claimBox(id, token) {
+      const c = (db.campaigns || []).find((x) => x.id === id), free = c ? c.boxes.filter((b) => !b.token) : [];
+      if (!free.length) return 0;
+      const b = free[Math.floor(Math.random() * free.length)];
+      b.token = token; save(); return b.percent;
+    },
+    async box(token) {
+      for (const c of db.campaigns || []) { const b = token && c.boxes.find((x) => x.token === token); if (b) return { percent: b.percent, used: b.used, to: c.to }; }
+      return null;
+    },
+    async useBox(token) {
+      for (const c of db.campaigns || []) { const b = token && c.boxes.find((x) => x.token === token); if (b && !b.used) { b.used = true; save(); return true; } }
+      return false;
+    },
     async promos() { return Object.values(db.promos || {}).sort((a, b) => b.createdAt.localeCompare(a.createdAt)); },
     async promo(code) { return (db.promos && Object.hasOwn(db.promos, code) && db.promos[code]) || null; },
     async addPromo(p) { db.promos = db.promos || {}; if (Object.hasOwn(db.promos, p.code)) return false; db.promos[p.code] = p; save(); return true; },
@@ -62,6 +81,9 @@ function pgStore() {
       CREATE TABLE IF NOT EXISTS media (sku text PRIMARY KEY, descr text, photo bytea, v bigint NOT NULL);
       CREATE TABLE IF NOT EXISTS promos (code text PRIMARY KEY, percent int NOT NULL, uses int NOT NULL, used int NOT NULL DEFAULT 0,
         expires date, note text NOT NULL, created_at timestamptz NOT NULL);
+      CREATE TABLE IF NOT EXISTS campaigns (id text PRIMARY KEY, from_d date NOT NULL, to_d date NOT NULL, new_only boolean NOT NULL,
+        spread boolean NOT NULL, stopped boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL);
+      CREATE TABLE IF NOT EXISTS boxes (id serial PRIMARY KEY, campaign text NOT NULL, percent int NOT NULL, token text UNIQUE, used boolean NOT NULL DEFAULT false);
       CREATE TABLE IF NOT EXISTS meta (key text PRIMARY KEY, data jsonb NOT NULL);
       CREATE TABLE IF NOT EXISTS payments (invoice_id text PRIMARY KEY, order_id int, status text NOT NULL,
         amount int NOT NULL, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL, key text NOT NULL);`)
@@ -94,6 +116,28 @@ function pgStore() {
     },
     async names() { const [r] = await q("SELECT data FROM meta WHERE key='names'"); return r ? r.data : {}; },
     async setNames(v) { await q("INSERT INTO meta (key, data) VALUES ('names', $1) ON CONFLICT (key) DO UPDATE SET data=$1", [v]); },
+    async campaigns() {
+      const list = await q("SELECT id, to_char(from_d,'YYYY-MM-DD') AS f, to_char(to_d,'YYYY-MM-DD') AS t, new_only, spread, stopped FROM campaigns ORDER BY created_at DESC LIMIT 100");
+      const boxes = await q('SELECT campaign, percent, token IS NOT NULL AS claimed, used FROM boxes WHERE campaign = ANY($1)', [list.map((c) => c.id)]);
+      return list.map((c) => ({ id: c.id, from: c.f, to: c.t, newOnly: c.new_only, spread: c.spread, stopped: c.stopped,
+        boxes: boxes.filter((b) => b.campaign === c.id).map(({ percent, claimed, used }) => ({ percent, claimed, used })) }));
+    },
+    // одним запитом: акція і всі її коробки з'являються разом
+    async addCampaign(c, percents) {
+      await q(`WITH c AS (INSERT INTO campaigns (id, from_d, to_d, new_only, spread, created_at) VALUES ($1,$2,$3,$4,$5,now()) RETURNING id)
+        INSERT INTO boxes (campaign, percent) SELECT c.id, p FROM c, unnest($6::int[]) AS p`, [c.id, c.from, c.to, c.newOnly, c.spread, percents]);
+    },
+    async stopCampaign(id) { await q('UPDATE campaigns SET stopped=true WHERE id=$1', [id]); },
+    async claimBox(id, token) {
+      const [r] = await q(`UPDATE boxes SET token=$2 WHERE id = (SELECT id FROM boxes WHERE campaign=$1 AND token IS NULL ORDER BY random() LIMIT 1 FOR UPDATE SKIP LOCKED)
+        AND token IS NULL RETURNING percent`, [id, token]);
+      return r ? r.percent : 0;
+    },
+    async box(token) {
+      const [r] = await q("SELECT b.percent, b.used, to_char(c.to_d,'YYYY-MM-DD') AS t FROM boxes b JOIN campaigns c ON c.id=b.campaign WHERE b.token=$1", [token]);
+      return r ? { percent: r.percent, used: r.used, to: r.t } : null;
+    },
+    async useBox(token) { return (await q('UPDATE boxes SET used=true WHERE token=$1 AND NOT used RETURNING id', [token])).length > 0; },
     async promos() { return (await q(PROMO + ' ORDER BY created_at DESC LIMIT 1000')).map(promoRow); },
     async promo(code) { const [r] = await q(PROMO + ' WHERE code=$1', [code]); return r ? promoRow(r) : null; },
     async addPromo(p) {
