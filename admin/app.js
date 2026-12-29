@@ -87,17 +87,16 @@ async function change(payload) {
 
 // Таблиця замовлень
 const COLS = [
-  ['num', '№'], ['goods', 'Товари'], ['client', 'Клієнт · телефон'], ['sum', 'Сума'], ['fee', 'Комісія'], ['profit', 'Прибуток'],
+  ['num', '№'], ['goods', 'Товари'], ['client', 'Клієнт · телефон'], ['sum', 'Сума'], ['sku', 'Артикул'],
   ['pay', 'Оплата'], ['status', 'Статус'], ['pack', 'Упак.'], ['ttn', 'ТТН'], ['print', 'Друк'], ['date', 'Дата'],
 ];
-const OPTIONAL = ['fee', 'profit', 'pay', 'pack', 'ttn', 'print'];
+const OPTIONAL = ['sku', 'pay', 'pack', 'ttn', 'print'];
 const remember = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* без пам'яті */ } };
 const recall = (k) => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch (e) { return []; } };
 const hiddenCols = new Set(recall('adm-cols'));
 const selected = new Set();
 let sort = { key: 'date', down: true };
 const num = (n) => Number(n).toLocaleString('uk-UA');
-const profit = (o) => (o.cost === undefined || o.cost === null ? null : o.total - o.cost - (o.fee || 0));
 
 function shown() {
   const q = $('search').value.trim().toLowerCase();
@@ -109,9 +108,8 @@ function shown() {
 function check(on, label, fn) {
   const c = el('input'); c.type = 'checkbox'; c.checked = on; c.setAttribute('aria-label', label); c.onchange = () => fn(c.checked); return c;
 }
-function amount(value, cls) {
-  if (value === null || value === undefined) return el('span', '—', 'dim');
-  const w = el('span', '', 'amount ' + (cls || '')); w.append(el('b', num(value)), el('i', 'грн')); return w;
+function amount(value) {
+  const w = el('span', '', 'amount'); w.append(el('b', num(value)), el('i', 'грн')); return w;
 }
 
 function list() {
@@ -163,10 +161,7 @@ function orderRow(o) {
   td('client', open(el('span', fio(o.customer) || 'після підтвердження', 'name' + (fio(o.customer) ? '' : ' dim'))), phone);
 
   td('sum', amount(o.total));
-  const money2 = (key, node) => { const b = btn('', () => quick(o, 'Комісія та собівартість', [['cost', 'Собівартість товарів, грн', o.cost], ['fee', 'Комісія, грн', o.fee]], 'number'), 'cell'); b.title = 'Натисніть, щоб вписати'; b.append(node); td(key, b); };
-  money2('fee', amount(o.fee ?? null));
-  const p = profit(o);
-  money2('profit', amount(p, p === null ? '' : p < 0 ? 'minus' : 'plus'));
+  td('sku', ...(o.items.length ? o.items.map((x) => el('span', x.sku + (x.qty > 1 ? ' × ' + x.qty : ''), 'mono art')) : [el('span', '—', 'dim')]));
 
   const paid = o.payStatus === 'success';
   const kind = paid ? ['Оплачено', 'green'] : {
@@ -200,7 +195,7 @@ function orderRow(o) {
   return tr;
 }
 
-// Маленьке вікно для ТТН, комісії та собівартості
+// Маленьке вікно для ТТН
 function quick(o, title, fields, type) {
   const dlg = $('dlg'), inputs = {}, form = el('form');
   form.append(el('h2', title + ' · № ' + o.id));

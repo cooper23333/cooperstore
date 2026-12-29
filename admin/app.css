@@ -61,7 +61,9 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#2dd4bf;cursor:pointer;
 .tbl .c-num,.tbl .c-client{text-align:left}
 .tbl th.c-num span{margin-right:10px}
 .tbl .c-client{min-width:190px;white-space:normal}
-.tbl .c-sum,.tbl .c-fee,.tbl .c-profit{text-align:right}
+.tbl .c-sum{text-align:right}
+.art{display:block;color:#c9ccd4}
+.tbl.no-sku .c-sku{display:none}
 .tbl .c-date{text-align:right;padding-right:16px}
 .tbl small{display:block;color:#6f737e;font-size:.8rem}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
@@ -74,9 +76,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#2dd4bf;cursor:pointer;
 .pic em{position:absolute;right:-6px;bottom:-4px;background:#2dd4bf;color:#06201d;border-radius:99px;font:700 .72rem/1 system-ui;padding:4px 6px}
 .amount b{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:1.05rem}
 .amount i{font-style:normal;color:#6f737e;margin-left:9px;font-size:.85rem}
-.c-fee .amount b{font-weight:400;color:#a7abb5}
-.amount.plus b{color:#66c97a}.amount.minus b{color:#ee8a6e}
-button.cell,button.sortb{background:none;border:0;padding:4px 0;font:inherit;color:inherit;border-radius:6px}
+button.sortb{background:none;border:0;padding:4px 0;font:inherit;color:inherit;border-radius:6px}
 button.sortb{letter-spacing:inherit;text-transform:inherit;font-weight:600}
 .pill{display:inline-block;border-radius:99px;border:1px solid #ffffff14;background:#1f2129;padding:4px 14px;font-size:.9rem;font-weight:500}
 .pill.green{color:#6fce86}.pill.amber{color:#e2ad52}.pill.blue{color:#8e93f5}.pill.violet{color:#c28cf0}
@@ -94,8 +94,6 @@ button.ttn{background:none;border:0;padding:4px;font-weight:400}
 .i-doc{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23c9ccd4%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M7%204h10v16l-2.5-1.5L12%2020l-2.5-1.5L7%2020zM9.5%209h5M9.5%2013h5%27/%3E%3C/svg%3E")!important}
 .i-print{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23c9ccd4%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M7%209V4h10v5M7%2017H4v-7h16v7h-3M7%2014h10v6H7z%27/%3E%3C/svg%3E")!important}
 .empty{text-align:center;opacity:.6}
-.tbl.no-fee .c-fee{display:none}
-.tbl.no-profit .c-profit{display:none}
 .tbl.no-pay .c-pay{display:none}
 .tbl.no-pack .c-pack{display:none}
 .tbl.no-ttn .c-ttn{display:none}
