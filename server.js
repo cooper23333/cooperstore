@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const admin = require('./admin');
+const pay = require('./pay');
 
 const ROOT = path.join(__dirname, 'public');
 const NP_URL = process.env.NP_URL || 'https://api.novaposhta.ua/v2.0/json/';
@@ -66,7 +67,7 @@ const img = (url) => {
 async function page(res, code, title, desc, url) {
   // змінені в адмінпанелі ціни; якщо база не відповідає за 3 с, показуємо ціни з каталогу
   const prices = await Promise.race([admin.prices().catch(() => ({})), new Promise((r) => setTimeout(r, 3000, {}).unref())]);
-  const head = `<script>window.PRICES=${JSON.stringify(prices).replace(/</g, '\\u003c')}</script>
+  const head = `<script>window.PRICES=${JSON.stringify(prices).replace(/</g, '\\u003c')};window.PAY_ONLINE=${pay.enabled}</script>
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${esc(url)}">
@@ -126,7 +127,18 @@ function order(req, res) {
     } catch (e) {
       console.log('Не вдалося переслати замовлення далі');
     }
-    send(res, 200, { sent: true, id: saved.id, token: saved.token });
+    const payUrl = await pay.invoice(saved, SITE);
+    send(res, 200, { sent: true, id: saved.id, token: saved.token, payUrl });
+  });
+}
+
+function webhook(req, res) {
+  let body = '';
+  req.on('data', (d) => { body += d; if (body.length > 20000) req.destroy(); });
+  req.on('end', () => {
+    let id = '';
+    try { id = String(JSON.parse(body).invoiceId || ''); } catch (e) { /* не наш запит */ }
+    pay.webhook(id).then(() => send(res, 200, {}), () => send(res, 500, {}));
   });
 }
 
@@ -134,6 +146,7 @@ http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) return admin.handle(req, res, url);
   if (url.pathname === '/np') return novaPoshta(url.searchParams, res);
+  if (url.pathname === '/pay/webhook' && req.method === 'POST') return webhook(req, res);
   if (url.pathname === '/order-status') return admin.statuses(url.searchParams).then((o) => send(res, 200, o), () => send(res, 500, {}));
   // перегляди сторінок (без роботів) для аналітики
   if (req.method === 'GET' && (url.pathname === '/' || url.pathname.startsWith('/ua/')) && /Mozilla/.test(req.headers['user-agent'] || '') && !/bot|crawl|spider|preview|externalhit/i.test(req.headers['user-agent'])) {

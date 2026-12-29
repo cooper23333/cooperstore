@@ -784,7 +784,8 @@ async function orderDone(text,lines,way,payIcon,pay,sum){
  const entry=me.orders[0];
  const payload={text,pay,delivery:{way,city:me.addr,post:me.post},customer:{name:me.name,surname:me.surname,middle:me.middle,phone:me.phone},
   items:lines.map(l=>{const i=P.findIndex(x=>l.includes('[арт. '+x[6]+']'));return i<0?null:{i,sku:P[i][6],qty:+(l.match(/× (\d+)/)||[])[1]||1}}).filter(Boolean)};
- const post=async()=>{try{const r=await fetch('/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!r.ok)return false;const j=await r.json();if(j.sent!==true)return false;if(j.id)me.srv={...me.srv,[entry]:{id:j.id,t:j.token}};me.sent=[entry,...(me.sent||[])].slice(0,10);store();return true}catch(e){return false}};
+ const payButton=url=>{const a=el('a','Оплатити '+money(sum),'paylink');a.href=url;acts.prepend(a);msg.textContent='Замовлення оформлено. Залишилось оплатити.'};
+ const post=async()=>{try{const r=await fetch('/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!r.ok)return false;const j=await r.json();if(j.sent!==true)return false;if(j.id)me.srv={...me.srv,[entry]:{id:j.id,t:j.token,payUrl:j.payUrl}};if(j.payUrl)payButton(j.payUrl);me.sent=[entry,...(me.sent||[])].slice(0,10);store();return true}catch(e){return false}};
  let sending=post();
  const ok=btn('Підтвердити',async()=>{
   ok.disabled=true;
@@ -807,6 +808,7 @@ function checkout(lines,sum){
   else if(t==='Оплата при отриманні')info.replaceChildren(el('p','Ви оплачуєте товар під час отримання у відділенні Нової пошти. Сума: '+sum+' грн.'));
   else if(t==='Частинами monobank')info.replaceChildren(el('p','Оплата частинами від monobank. Продавець зв’яжеться з вами та оформить її після підтвердження замовлення. Сума: '+sum+' грн.'));
   else if(link){const a=el('a','Перейти до оплати: '+t,'paylink');a.href=link;a.target='_blank';a.rel='noopener';info.replaceChildren(a,el('p','Сума до сплати: '+sum+' грн.'))}
+  else if(window.PAY_ONLINE)info.replaceChildren(el('p','Після підтвердження замовлення з’явиться кнопка оплати на захищеній сторінці monobank. Сума: '+sum+' грн.'));
   else info.replaceChildren(el('p','Онлайн-оплата ще не підключена. Продавець надішле посилання на оплату ('+t+') після оформлення.'));
  }
  for(const n of [' Apple Pay','Google Pay','Оплата картою','Оплата на рахунок','Оплата при отриманні','Частинами monobank']){
@@ -839,7 +841,7 @@ const STAGES=['Прийнято','В дорозі','Виконано'];
 // статуси замовлень, які продавець змінює в адмінпанелі
 async function syncStatus(){
  const mine=Object.values(me.srv||{}).slice(-10);if(!PRETTY||!mine.length)return;
- try{const j=await(await fetch('/order-status?o='+mine.map(x=>x.id+':'+x.t).join(','))).json();for(const x of mine)if(j[x.id]){x.s=j[x.id].status;x.ttn=j[x.id].ttn}store()}catch(e){}
+ try{const j=await(await fetch('/order-status?o='+mine.map(x=>x.id+':'+x.t).join(','))).json();for(const x of mine)if(j[x.id]){x.s=j[x.id].status;x.ttn=j[x.id].ttn;x.paid=j[x.id].paid;x.payUrl=j[x.id].payUrl}store()}catch(e){}
 }
 addEventListener('hashchange',()=>{if(location.hash==='#cabinet')syncStatus()});
 setTimeout(()=>{if(location.hash==='#cabinet')syncStatus()},0);
@@ -858,6 +860,7 @@ function history_(){
   const srv=(me.srv||{})[o],state=srv&&srv.s;
   if(state==='rejected')st.append(el('span','Відхилено','wait'));else if(state==='new')st.append(el('span','В обробці','wait'));
   else if(sent){const at=state==='shipped'?1:state==='done'?2:0;st.append(...STAGES.map((x,n)=>el('span',x,n===at?'on':'')));if(srv&&srv.ttn)st.append(el('span','ТТН: '+srv.ttn))}else st.append(el('span','Не надіслано продавцю','wait'));
+  if(srv&&srv.paid)st.append(el('span','Оплачено','on'));else if(srv&&srv.payUrl&&state!=='rejected'){const a=el('a','Оплатити','paylink');a.href=srv.payUrl;st.append(a)}
   const [day,hour]=head.slice(0,cut).split(' '),when=el('time',day);if(hour)when.append(el('small',hour));
   row.append(when,goods,el('strong',total),st);
   return row}));
@@ -1239,6 +1242,9 @@ addEventListener('hashchange',route);addEventListener('popstate',route);route();
 Про компанію=О компании
 Пам’ять:=Память:
 В обробці=В обработке
+Оплатити=Оплатить
+Оплачено=Оплачено
+Замовлення оформлено. Залишилось оплатити.=Заказ оформлен. Осталось оплатить.
 Відхилено=Отклонено
 Поширити=Поделиться
 Поширити товар=Поделиться товаром

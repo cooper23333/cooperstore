@@ -97,6 +97,12 @@ function orderRow(o) {
   const a = el('div'); a.append(el('p', '№ ' + o.id), el('small', when(o.createdAt)), el('p'), el('span', NAMES[o.status], 'badge ' + o.status));
   const b = el('div'), tel = el('a', o.customer.phone); tel.href = 'tel:' + o.customer.phone.replace(/[^\d+]/g, ''); tel.style.color = '#2dd4bf';
   b.append(el('p', fio(o.customer) || 'Без імені'), tel, el('p', [o.delivery.way, o.delivery.city, o.delivery.post].filter(Boolean).join(', ')), el('small', 'Оплата: ' + (o.pay || '—')));
+  if (o.invoiceId) {
+    const ok = o.payStatus === 'success';
+    const label = ok ? 'Оплачено ' + money(o.paid) + (o.paid < o.total ? ' (менше за суму замовлення)' : '')
+      : { reversed: 'Кошти повернено', failure: 'Оплата не пройшла', expired: 'Рахунок прострочено', processing: 'Оплата обробляється' }[o.payStatus] || 'Не оплачено';
+    const line = el('p'); line.append(el('span', label, 'badge ' + (ok && o.paid >= o.total ? 'done' : 'rejected'))); b.append(line);
+  }
   if (o.ttn) b.append(el('p', 'ТТН: ' + o.ttn));
   if (o.note) b.append(el('p', 'Нотатка: ' + o.note));
   const c = el('div');

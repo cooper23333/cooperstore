@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const store = require('./store');
+const pay = require('./pay');
 
 const CATALOG = JSON.parse(fs.readFileSync(path.join(__dirname, 'catalog.json'), 'utf8'));
 const STATUSES = ['new', 'accepted', 'shipped', 'done', 'rejected'];
@@ -89,7 +90,10 @@ async function statuses(params) {
   for (const pair of String(params.get('o') || '').split(',').slice(0, 10)) {
     const [id, token] = pair.split(':');
     const o = /^\d{1,9}$/.test(id) && await store.get(Number(id));
-    if (o && o.token === token) out[id] = { status: o.status, ttn: o.ttn, total: o.total };
+    if (o && o.token === token) {
+      if (pay.PENDING.has(o.payStatus)) await pay.refresh(o);
+      out[id] = { status: o.status, ttn: o.ttn, total: o.total, paid: o.paid || 0, payUrl: o.payStatus === 'created' && o.status !== 'rejected' ? o.payUrl : '' };
+    }
   }
   return out;
 }
@@ -156,7 +160,8 @@ async function handle(req, res, url) {
     if (p === '/admin/api/logout' && req.method === 'POST') return send(res, 200, { ok: true }, { 'Set-Cookie': cookie('', 0, req) });
     if (p === '/admin/api/data') {
       const [orders, visits] = await Promise.all([store.list(), store.visits()]);
-      return send(res, 200, { orders: orders.map(({ token, ...o }) => o), visits, storage: store.kind, sold: [...SOLD] });
+      await pay.refreshPending(orders);
+      return send(res, 200, { online: pay.enabled, orders: orders.map(({ token, ...o }) => o), visits, storage: store.kind, sold: [...SOLD] });
     }
     if (p === '/admin/api/catalog') {
       const ov = await prices();
