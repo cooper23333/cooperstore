@@ -246,6 +246,8 @@ html body #cart .total,html body #cart .total+button{color:var(--text);border:1p
 :root[data-theme="light"] body #cart .total,:root[data-theme="light"] body #cart .total+button{color:#101114;border-color:#10111426;background:linear-gradient(160deg,#ffffffee,#ffffff66 50%,#ffffffbb);box-shadow:inset 0 1px 1px #fff,0 6px 16px #10111426}
 html body #cart .total,html body #cart .total+button{display:flex;align-items:center;justify-content:center;width:100%;height:54px;padding:0 16px;margin:0 0 12px;font-size:1.1rem;font-weight:600}
 html body #cart .total{margin-top:16px}
+/* «Разом» і «Оформити замовлення»: менші, при натисканні збільшуються ледь помітно */
+html body #cart .total,html body #cart .total+button{height:46px;width:90%;margin-left:auto;margin-right:auto;font-size:1rem}
 #cart input.qty{-moz-appearance:textfield;appearance:textfield}
 #cart input.qty::-webkit-inner-spin-button,#cart input.qty::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .nplist{max-height:220px;overflow:auto;border:1px solid #8886;border-radius:14px;padding:4px}
@@ -399,6 +401,7 @@ html body header :has(>#toCart){display:flex;gap:10px;align-items:center}
 html body button{transition:scale .28s cubic-bezier(.34,1.8,.5,1),box-shadow .28s,filter .28s,background-color .2s}
 @media(hover:hover){html body button:hover{scale:1.08;filter:brightness(1.18)}}
 html body button:focus-visible,html body button:active,html body button.press{scale:1.1;filter:brightness(1.25)}
+html body #cart .total:is(:hover,:active,:focus-visible,.press),html body #cart .total+button:is(:hover,:active,:focus-visible,.press){scale:1.02;transform:none;filter:brightness(1.15)}
 html body #tabs button:hover,html body #tabs button.press,html body dialog .nplist button:hover{scale:1.03}
 html body .step button:hover,html body .step button.press{scale:1.14}
 @media(max-width:760px){
