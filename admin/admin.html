@@ -18,17 +18,20 @@
 </form>
 <div id="app" hidden>
   <header>
-    <b>Kontora Systems · Адмінпанель</b>
-    <span><button id="testpay" class="alt">Тест оплати 100 грн</button> <button id="reload" class="alt">Оновити</button> <a href="/" class="alt">Сайт</a> <button id="logout" class="alt">Вийти</button></span>
+    <b class="brand">Kontora Systems <span>адмінпанель</span></b>
+    <nav id="nav" class="seg"><button type="button" id="t-orders">Замовлення</button><button type="button" id="t-goods">Товари</button></nav>
+    <span class="top-acts"><button id="testpay" class="alt">Тест оплати 100 грн</button> <button id="reload" class="alt">Оновити</button> <a href="/" class="alt">Сайт</a> <button id="logout" class="alt">Вийти</button></span>
   </header>
-  <nav id="nav"><button type="button" id="t-orders">Замовлення</button><button type="button" id="t-goods">Товари</button></nav>
   <p id="warn" hidden></p>
   <div id="p-orders">
   <div id="period">
-    <b>Статистика</b>
-    <span id="presets"></span>
-    <label>з <input type="date" id="from"></label>
-    <label>по <input type="date" id="to"></label>
+    <span id="presets" class="seg"></span>
+    <span class="calwrap">
+      <button type="button" id="calbtn" class="alt" aria-haspopup="dialog" aria-expanded="false"></button>
+      <div id="cal" role="dialog" aria-label="Свій діапазон дат" hidden></div>
+    </span>
+    <span class="grow"></span>
+    <span class="seg dens"></span>
   </div>
   <section id="cards"></section>
   <section class="two">
@@ -47,7 +50,7 @@
   </section>
   </div>
   <section id="p-goods" class="box" hidden>
-    <h2>Товари <span id="gcount"></span></h2>
+    <div class="bar"><h2>Товари <span id="gcount"></span></h2><span class="seg dens"></span></div>
     <p class="hint">Клацніть у клітинку, змініть і натисніть OK. Нова ціна — за яку продаєте. Стара — перекреслена (порожньо або 0, щоб не показувати). «± %» піднімає або знижує обидві ціни на вибраний відсоток, після цього натисніть OK.</p>
     <input id="gsearch" type="search" placeholder="Пошук: назва або артикул">
     <div id="allbar">

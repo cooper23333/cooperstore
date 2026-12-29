@@ -31,9 +31,11 @@ async function load() {
   render();
 }
 
-function card(title, value, note) {
-  const c = el('div', '', 'card');
-  c.append(el('span', title), el('b', value), el('small', note || ''));
+function card(title, value, note, tone, unit) {
+  const c = el('div', '', 'card ' + tone);
+  const big = el('b', value);
+  if (unit) big.append(el('i', unit));
+  c.append(el('span', title), big, el('small', note || ''));
   return c;
 }
 
@@ -51,21 +53,24 @@ function range() {
 }
 function stats() {
   const [from, to] = range();
-  $('from').value = from; $('to').value = to;
-  $('presets').replaceChildren(...PRESETS.map(([n, d]) => btn(n, () => { period = { days: d }; stats(); }, 'glass' + (period.days === d ? ' on' : ''))));
+  $('calbtn').textContent = full(from) + ' — ' + full(to);
+  $('calbtn').classList.toggle('on', period.days === null);
+  $('presets').replaceChildren(...PRESETS.map(([n, d]) => btn(n, () => { period = { days: d }; closeCal(); stats(); }, period.days === d ? 'on' : '')));
   const inside = (d) => d >= from && d <= to;
   const orders = data.orders.map((o) => ({ o, d: day(new Date(o.createdAt)) })).filter((x) => inside(x.d));
   const sold = orders.filter((x) => data.sold.includes(x.o.status)).map((x) => x.o);
   const revenue = sold.reduce((s, o) => s + o.total, 0);
   const clients = new Set(orders.map((x) => x.o.customer.phone.replace(/\D/g, '')).filter(Boolean));
   const views = Object.entries(data.visits).reduce((s, [d, n]) => s + (inside(d) ? n : 0), 0);
+  const noTtn = orders.filter((x) => ['new', 'accepted'].includes(x.o.status) && !x.o.ttn).length;
   $('cards').replaceChildren(
-    card('Замовлення', orders.length, 'в обробці: ' + orders.filter((x) => x.o.status === 'new').length),
-    card('Продажі', sold.length, 'прийняті, в дорозі, виконані'),
-    card('Виручка', money(revenue), 'з продажів'),
-    card('Середній чек', money(sold.length ? Math.round(revenue / sold.length) : 0)),
-    card('Клієнти', clients.size, 'за номерами телефонів'),
-    card('Перегляди сайту', views, 'за вибраний період'),
+    card('Замовлення', num(orders.length), 'в обробці: ' + orders.filter((x) => x.o.status === 'new').length, 't-violet'),
+    card('Без ТТН', num(noTtn), 'нові та прийняті', 't-red'),
+    card('Продажі', num(sold.length), 'прийняті, в дорозі, виконані', 't-blue'),
+    card('Виручка', num(revenue), 'з продажів', 't-green', 'грн'),
+    card('Середній чек', num(sold.length ? Math.round(revenue / sold.length) : 0), 'на один продаж', 't-pink', 'грн'),
+    card('Клієнти', num(clients.size), 'за номерами телефонів', 't-gold'),
+    card('Перегляди сайту', num(views), 'за вибраний період', 't-blue'),
   );
   chart(from, to, orders);
   const top = new Map();
@@ -105,7 +110,59 @@ function chart(from, to, orders) {
     return col;
   }));
 }
-for (const id of ['from', 'to']) $(id).onchange = () => { if ($('from').value && $('to').value) { period = { days: null, from: $('from').value, to: $('to').value }; stats(); } };
+
+// Календар «Свій діапазон»: перший клік — початок, другий — кінець
+const MONTHS = ['Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень', 'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'];
+const full = (d) => (d ? d.slice(8) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4) : '—');
+let draft = null;
+function closeCal() { $('cal').hidden = true; $('calbtn').setAttribute('aria-expanded', 'false'); }
+function moveMonth(n) {
+  const [y, m] = draft.month.split('-').map(Number);
+  draft.month = new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
+  drawCal();
+}
+function pickDay(d) {
+  if (!draft.from || draft.to) { draft.from = d; draft.to = ''; }
+  else if (d < draft.from) { draft.to = draft.from; draft.from = d; }
+  else draft.to = d;
+  drawCal();
+}
+function drawCal() {
+  const [y, m] = draft.month.split('-').map(Number), end = draft.to || draft.from;
+  const line = (label, v) => { const s = el('span', label + ' '); s.append(el('b', full(v))); return s; };
+  const dates = el('div', '', 'caldates'); dates.append(line('Від:', draft.from), line('До:', draft.to));
+  const head = el('div', '', 'calhead');
+  const prev = btn('‹', () => moveMonth(-1), 'nav'), next = btn('›', () => moveMonth(1), 'nav');
+  prev.setAttribute('aria-label', 'Попередній місяць'); next.setAttribute('aria-label', 'Наступний місяць');
+  head.append(el('b', MONTHS[m - 1] + ' ' + y), prev, next);
+  const grid = el('div', '', 'calgrid');
+  grid.append(...['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'].map((n) => el('i', n)));
+  const skip = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7, days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  for (let k = 0; k < skip; k++) grid.append(el('span'));
+  for (let n = 1; n <= days; n++) {
+    const d = draft.month + '-' + String(n).padStart(2, '0');
+    const edge = d === draft.from || d === draft.to, mid = d > draft.from && d < end;
+    const cell = btn(String(n), () => pickDay(d), 'day' + (edge ? ' edge' : mid ? ' mid' : ''));
+    cell.setAttribute('aria-label', full(d)); cell.setAttribute('aria-pressed', String(edge || mid));
+    grid.append(cell);
+  }
+  const box = el('div', '', 'calbox'); box.append(head, grid);
+  const acts = el('div', '', 'calacts');
+  const apply = btn('✓ Застосувати', () => { period = { days: null, from: draft.from, to: draft.to || draft.from }; closeCal(); stats(); }, 'alt');
+  apply.disabled = !draft.from;
+  acts.append(btn('Скасувати', closeCal, 'alt'), apply);
+  $('cal').replaceChildren(el('h3', 'Свій діапазон'), dates, box, acts);
+}
+$('calbtn').onclick = () => {
+  if (!$('cal').hidden) return closeCal();
+  const [from, to] = range();
+  draft = { from, to, month: to.slice(0, 7) };
+  drawCal();
+  $('cal').hidden = false; $('calbtn').setAttribute('aria-expanded', 'true');
+};
+// клік повз календар або Esc закриває його (composedPath, бо кнопки всередині перемальовуються)
+document.addEventListener('click', (e) => { if (!e.composedPath().includes($('cal').parentNode)) closeCal(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCal(); });
 
 function render() {
   $('warn').hidden = data.storage === 'db';
@@ -114,7 +171,7 @@ function render() {
   stats();
   $('filters').replaceChildren(...[['', 'Усі'], ...Object.entries(NAMES)].map(([k, n]) => {
     const count = k ? data.orders.filter((o) => o.status === k).length : data.orders.length;
-    return btn(n + ' (' + count + ')', () => { filter = k; render(); }, 'alt' + (filter === k ? ' on' : ''));
+    return btn(n + ' (' + count + ')', () => { filter = k; render(); }, 'alt chip' + (filter === k ? ' on' : ''));
   }));
   list();
 }
@@ -337,6 +394,19 @@ async function edit(o) {
   );
   dlg.showModal();
 }
+
+// Щільність таблиць
+let density = 'tight';
+try { density = localStorage.getItem('adm-density') || 'tight'; } catch (e) { /* без пам'яті */ }
+function setDensity(value) {
+  density = value;
+  try { localStorage.setItem('adm-density', value); } catch (e) { /* без пам'яті */ }
+  $('app').classList.toggle('roomy', value === 'roomy');
+  for (const box of document.querySelectorAll('.dens')) {
+    box.replaceChildren(...[['tight', 'Щільний'], ['roomy', 'Просторий']].map(([k, n]) => btn(n, () => setDensity(k), 'd-' + k + (k === value ? ' on' : ''))));
+  }
+}
+setDensity(density);
 
 // Вкладки
 function tab(name) {

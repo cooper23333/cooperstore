@@ -230,6 +230,11 @@ const PAGE = { '/admin': ['admin.html', 'text/html'], '/admin/app.js': ['app.js'
 async function handle(req, res, url) {
   try {
     const p = url.pathname.replace(/\/$/, '');
+    const font = /^\/admin\/fonts\/(geist-(?:cyrillic|latin)(?:-ext)?-wght-normal\.woff2)$/.exec(p);
+    if (font) {
+      res.writeHead(200, { 'Content-Type': 'font/woff2', 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+      return res.end(fs.readFileSync(path.join(__dirname, 'admin', 'fonts', font[1])));
+    }
     if (PAGE[p]) {
       res.writeHead(200, {
         'Content-Type': PAGE[p][1] + '; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer',
