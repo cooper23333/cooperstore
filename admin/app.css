@@ -117,7 +117,6 @@ dialog label{display:block;font-size:.8rem;color:var(--muted);margin-top:8px}
 .ephoto{width:220px;height:220px;object-fit:contain;background:#fff;border-radius:14px;display:block;margin:0 auto}
 .derr{color:#f08a93;margin:6px 0}
 /* товари: той самий вигляд, що й таблиця замовлень */
-.hint{color:var(--muted);margin:0 0 10px;font-size:.82rem}
 #gsearch{margin-bottom:10px}
 #allbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:6px;padding:0 4px}#allbar select{width:auto;padding:6px 10px}
 .gwrap{margin:0 -14px -6px}
