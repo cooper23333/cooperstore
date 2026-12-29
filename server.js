@@ -1,4 +1,4 @@
-// Сайт CooperStore і пошук відділень Нової пошти.
+// Сайт Kontora Systems і пошук відділень Нової пошти.
 // Ключ береться зі змінної середовища NP_KEY і не потрапляє в браузер.
 const http = require('http');
 const fs = require('fs');
@@ -52,7 +52,7 @@ async function novaPoshta(params, res) {
 const SITE = (process.env.SITE_URL || process.env.RENDER_EXTERNAL_URL || 'https://cooperstore.onrender.com').replace(/\/$/, '');
 const SEO = JSON.parse(fs.readFileSync(path.join(__dirname, 'seo.json'), 'utf8'));
 const HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-const HOME = ['CooperStore — магазин', 'Інтернет-магазин CooperStore: електроніка, товари для дому, спорту, дітей і тварин. Доставка Новою поштою.'];
+const HOME = ['Kontora Systems — магазин', 'Інтернет-магазин Kontora Systems: електроніка, товари для дому, спорту, дітей і тварин. Доставка Новою поштою.'];
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function page(res, code, title, desc, url) {
@@ -121,7 +121,7 @@ http.createServer((req, res) => {
   if (product) {
     const slug = product[1];
     if (!Object.hasOwn(SEO, slug)) return page(res, 404, HOME[0], HOME[1], SITE + '/');
-    return page(res, 200, SEO[slug][0] + ' — CooperStore', SEO[slug][1], SITE + '/ua/' + slug);
+    return page(res, 200, SEO[slug][0] + ' — Kontora Systems', SEO[slug][1], SITE + '/ua/' + slug);
   }
   if (url.pathname === '/robots.txt') return text(res, 'text/plain', `User-agent: *\nDisallow: /np\nSitemap: ${SITE}/sitemap.xml\n`);
   if (url.pathname === '/sitemap.xml') {
