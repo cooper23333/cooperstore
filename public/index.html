@@ -401,6 +401,16 @@ html body header #moon,html body header button.lens{flex:none;min-width:48px;pad
 html body header #toMe,html body header #toCart{flex:1 1 auto;padding:0 12px;font-size:.86rem}
 }
 @media(prefers-reduced-motion:reduce){html body button{transition:none}}
+html body #tabs button{text-align:center;justify-content:center}
+@media(min-width:761px){
+html body .layout{grid-template-columns:200px 1fr}
+html body #tabs{align-items:center;text-align:center}
+html body #tabs>*{align-self:center}
+html body #tabs button{width:170px;min-height:36px;padding:6px 12px;margin-left:0;margin-right:0;text-align:center}
+html body #tabs button.sub{width:150px;margin-left:0}
+}
+html body #tabs button:not(:hover):not(.on):not(:focus-visible){border-color:#ffffff40;background:linear-gradient(160deg,#ffffff38,#ffffff0d 45%,#ffffff1f);backdrop-filter:blur(14px) saturate(180%);-webkit-backdrop-filter:blur(14px) saturate(180%);box-shadow:inset 0 1px 1px #ffffffa6,inset 0 -8px 16px #ffffff14,0 6px 18px #0008}
+:root[data-theme="light"] body #tabs button:not(:hover):not(.on):not(:focus-visible){border-color:#10111426;background:linear-gradient(160deg,#ffffffee,#ffffff66 50%,#ffffffbb);box-shadow:inset 0 1px 1px #fff,0 6px 16px #10111426}
 </style>
 </head>
 <body>
