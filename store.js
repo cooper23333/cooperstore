@@ -21,6 +21,8 @@ function fileStore() {
     async visit() { const d = today(); db.visits[d] = (db.visits[d] || 0) + 1; save(); },
     async visits() { return db.visits; },
     async prices() { return { ...db.prices }; },
+    async stock() { return db.stock || null; },
+    async setStock(v) { db.stock = v; save(); },
     async putPayment(p) { db.payments = db.payments || {}; db.payments[p.invoiceId] = p; save(); },
     async payment(invoiceId) { return (db.payments || {})[invoiceId] || null; },
     async setPrice(sku, v) { db.prices = db.prices || {}; if (v) db.prices[sku] = v; else delete db.prices[sku]; save(); },
@@ -38,6 +40,7 @@ function pgStore() {
       CREATE TABLE IF NOT EXISTS orders (id int PRIMARY KEY DEFAULT nextval('order_no'), data jsonb NOT NULL);
       CREATE TABLE IF NOT EXISTS visits (day date PRIMARY KEY, n int NOT NULL);
       CREATE TABLE IF NOT EXISTS prices (sku text PRIMARY KEY, price int NOT NULL, old int NOT NULL);
+      CREATE TABLE IF NOT EXISTS meta (key text PRIMARY KEY, data jsonb NOT NULL);
       CREATE TABLE IF NOT EXISTS payments (invoice_id text PRIMARY KEY, order_id int, status text NOT NULL,
         amount int NOT NULL, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL, key text NOT NULL);`)
       .catch((e) => { ready = null; throw e; });
@@ -55,6 +58,8 @@ function pgStore() {
     async visit() { await q('INSERT INTO visits (day, n) VALUES ($1, 1) ON CONFLICT (day) DO UPDATE SET n = visits.n + 1', [today()]); },
     async visits() { return Object.fromEntries((await q("SELECT to_char(day,'YYYY-MM-DD') d, n FROM visits")).map((r) => [r.d, r.n])); },
     async prices() { return Object.fromEntries((await q('SELECT sku, price, old FROM prices')).map((r) => [r.sku, [r.price, r.old]])); },
+    async stock() { const [r] = await q("SELECT data FROM meta WHERE key='stock'"); return r ? r.data : null; },
+    async setStock(v) { await q("INSERT INTO meta (key, data) VALUES ('stock', $1) ON CONFLICT (key) DO UPDATE SET data=$1", [v]); },
     async putPayment(p) {
       await q(`INSERT INTO payments (invoice_id, order_id, status, amount, created_at, updated_at, key) VALUES ($1,$2,$3,$4,$5,$6,$7)
         ON CONFLICT (invoice_id) DO UPDATE SET status=$3, amount=$4, updated_at=$6`, [p.invoiceId, p.orderId, p.status, p.amount, p.createdAt, p.updatedAt, p.key]);

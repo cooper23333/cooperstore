@@ -309,6 +309,8 @@ $('t-goods').onclick = () => tab('goods');
 async function loadGoods() {
   try { catalog = await api('catalog'); } catch (e) { alert(e.message); return; }
   $('goods').replaceChildren(...catalog.map(goodRow));
+  const at = catalog[0] && catalog[0].stockAt;
+  $('stockmsg').textContent = at ? 'Залишки станом на ' + when(at) : 'Залишки ще не завантажені';
   findGoods();
 }
 function findGoods() {
@@ -316,9 +318,63 @@ function findGoods() {
   let n = 0;
   for (const r of $('goods').children) { r.hidden = !!q && !r.dataset.q.includes(q); if (!r.hidden) n++; }
   $('gcount').textContent = '(' + n + ')';
-  $('allname').textContent = q ? 'Підняти на знайдених (' + n + ')' : 'Підняти на всіх (' + n + ')';
-  $('allgo').disabled = !n;
+  allLabel();
 }
+// Вибрані галочками товари; якщо нічого не вибрано, масова дія йде на всі знайдені
+const picked = new Set();
+const visibleRows = () => [...$('goods').children].filter((r) => !r.hidden);
+const targets = () => (picked.size ? [...picked] : visibleRows().map((r) => r.dataset.sku));
+function allLabel() {
+  const rows = visibleRows(), n = targets().length;
+  const kind = picked.size ? 'вибраних' : $('gsearch').value.trim() ? 'знайдених' : 'всіх';
+  $('allname').textContent = 'Підняти на ' + kind + ' (' + n + ')';
+  $('allgo').disabled = !n;
+  $('allclear').hidden = !picked.size;
+  $('gall').checked = rows.length > 0 && rows.every((r) => picked.has(r.dataset.sku));
+}
+function tick(sku, on) { if (on) picked.add(sku); else picked.delete(sku); }
+$('gall').onchange = () => { for (const r of visibleRows()) { tick(r.dataset.sku, $('gall').checked); r.firstElementChild.checked = $('gall').checked; } allLabel(); };
+$('allclear').onclick = () => { picked.clear(); for (const r of $('goods').children) r.firstElementChild.checked = false; allLabel(); };
+
+// Залишки: файл читається тут, у браузері, на сервер ідуть лише артикул і кількість
+function parseCsv(text) {
+  const sep = text.slice(0, text.indexOf('\n')).split(';').length > 1 ? ';' : ',';
+  const rows = [[]];
+  let v = '', quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) { if (ch !== '"') v += ch; else if (text[i + 1] === '"') { v += '"'; i++; } else quoted = false; }
+    else if (ch === '"') quoted = true;
+    else if (ch === sep) { rows.at(-1).push(v); v = ''; }
+    else if (ch === '\n') { rows.at(-1).push(v); v = ''; rows.push([]); }
+    else if (ch !== '\r') v += ch;
+  }
+  rows.at(-1).push(v);
+  return rows;
+}
+const skuKey = (s) => String(s).replace(/\s/g, '').toUpperCase().replace(/[АВЕКМНОРСТХ]/g, (c) => 'ABEKMHOPCTX'['АВЕКМНОРСТХ'.indexOf(c)]);
+$('stockbtn').onclick = () => $('stockfile').click();
+$('stockfile').onchange = async () => {
+  const file = $('stockfile').files[0];
+  $('stockfile').value = '';
+  if (!file) return;
+  try {
+    const [head, ...rows] = parseCsv((await file.text()).replace(/^\ufeff/, ''));
+    const si = head.findIndex((h) => h.trim().toLowerCase() === 'sku'), qi = head.findIndex((h) => h.trim().toLowerCase() === 'qty');
+    if (si < 0 || qi < 0) throw new Error('У файлі мають бути колонки sku та qty');
+    const found = new Map();
+    for (const r of rows) {
+      const n = Number(String(r[qi] ?? '').replace(',', '.'));
+      if (r[si] && r[qi] !== '' && Number.isFinite(n)) found.set(skuKey(r[si]), Math.round(n));
+    }
+    const qty = {};
+    for (const p of catalog) if (found.has(skuKey(p.sku))) qty[p.sku] = found.get(skuKey(p.sku));
+    const r = await api('stock', { qty });
+    await loadGoods();
+    $('stockmsg').textContent = 'Оновлено залишки: ' + r.count + ' з ' + catalog.length + ' товарів ✓';
+  } catch (e) { $('stockmsg').textContent = e.message; }
+};
+
 function goodRow(p) {
   const row = el('div', '', 'good'), im = el('img'), info = el('div'), msg = el('small');
   row.dataset.q = (p.sku + ' ' + p.name).toLowerCase();
@@ -364,7 +420,10 @@ function goodRow(p) {
     i.oninput = () => { pct.value = '0'; dirty(); };
   }
   const acts = el('div', '', 'gacts'); acts.append(save, reset, msg);
-  row.append(im, info, ow, nw, pw, acts);
+  const box = check(picked.has(p.sku), 'Вибрати ' + p.sku, (on) => { tick(p.sku, on); allLabel(); });
+  const stock = el('div', '', 'qty' + (p.qty === null ? ' none' : p.qty > 0 ? '' : ' zero'));
+  stock.append(el('small', 'Склад'), el('b', p.qty === null ? '—' : p.qty + ' шт.'));
+  row.append(box, im, info, stock, ow, nw, pw, acts);
   return row;
 }
 $('gsearch').oninput = findGoods;
@@ -384,7 +443,7 @@ async function applyAll(payload, done) {
   $('allgo').disabled = $('allundo').disabled = false;
 }
 $('allgo').onclick = () => {
-  const skus = [...$('goods').children].filter((r) => !r.hidden).map((r) => r.dataset.sku);
+  const skus = targets();
   const percent = Number($('allpct').value), dlg = $('dlg');
   dlg.replaceChildren(
     el('h2', 'Підняти ціни на ' + percent + '%?'),

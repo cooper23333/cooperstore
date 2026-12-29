@@ -77,6 +77,18 @@ async function bulkPrices(d, res) {
   send(res, 200, { ok: true, count: next.length, before });
 }
 
+// Залишки зі складу: з файлу приходять тільки артикул і кількість (закупівельні ціни не надсилаються)
+async function setStock(d, res) {
+  const known = new Set(CATALOG.map((p) => p.sku));
+  const qty = {};
+  for (const [sku, n] of Object.entries(d.qty || {}).slice(0, CATALOG.length)) {
+    if (known.has(sku) && Number.isInteger(n) && n >= -100000 && n <= 1000000) qty[sku] = n;
+  }
+  if (!Object.keys(qty).length) return send(res, 400, { error: 'У файлі не знайдено жодного артикула з магазину' });
+  await store.setStock({ at: new Date().toISOString(), qty });
+  send(res, 200, { ok: true, count: Object.keys(qty).length });
+}
+
 // Товари замовлення: назва й ціна беруться з каталогу, а не з браузера покупця
 function items(list, allowPrice, ov) {
   const out = [];
@@ -192,14 +204,16 @@ async function handle(req, res, url) {
       return send(res, 200, { online: pay.enabled, orders: orders.map(({ token, ...o }) => o), visits, storage: store.kind, sold: [...SOLD] });
     }
     if (p === '/admin/api/catalog') {
-      const ov = await prices();
-      return send(res, 200, CATALOG.map((x, i) => ({ i, sku: x.sku, name: x.name, ...priced(x, ov) })));
+      const [ov, stock] = await Promise.all([prices(), store.stock()]);
+      const qty = (sku) => (stock && Object.hasOwn(stock.qty, sku) ? stock.qty[sku] : null);
+      return send(res, 200, CATALOG.map((x, i) => ({ i, sku: x.sku, name: x.name, ...priced(x, ov), qty: qty(x.sku), stockAt: stock && stock.at })));
     }
     if (p === '/admin/api/testpay' && req.method === 'POST') {
       if (!pay.enabled) return send(res, 400, { error: 'Спочатку додайте в Render змінну MONO_TOKEN' });
       const site = (process.env.SITE_URL || process.env.RENDER_EXTERNAL_URL || 'https://cooperstore.onrender.com').replace(/\/$/, '');
       try { return send(res, 200, { url: await pay.test(site) }); } catch (e) { return send(res, 502, { error: e.message }); }
     }
+    if (p === '/admin/api/stock' && req.method === 'POST') return await setStock(await body(req), res);
     if (p === '/admin/api/prices' && req.method === 'POST') return await bulkPrices(await body(req), res);
     if (p === '/admin/api/price' && req.method === 'POST') return await setPrice(await body(req), res);
     if (p === '/admin/api/order' && req.method === 'POST') return await update(await body(req), res);
