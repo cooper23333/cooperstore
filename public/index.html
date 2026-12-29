@@ -422,6 +422,14 @@ html body #grid article .vars button.on,html body .ptop .vars button.on{backgrou
 html body #grid article .vars button.dot,html body .ptop .vars button.dot{width:30px;height:30px;min-width:30px;padding:0;margin:2px 3px;border-radius:50%;background:var(--dot)!important;border:1px solid #ffffff66;box-shadow:inset 0 1px 2px #ffffff55}
 html body #grid article .vars button.dot.on,html body .ptop .vars button.dot.on{background:var(--dot)!important;outline:2px solid #2dd4bf;outline-offset:3px}
 :root[data-theme="light"] body #grid article .vars button.dot,:root[data-theme="light"] body .ptop .vars button.dot{background:var(--dot)!important;border-color:#10111455}
+html body button.fab{display:flex;align-items:center;justify-content:center;position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:45;width:62px;height:62px;padding:0;margin:0;border-radius:50%;color:#fff;border:1px solid #ffffff66;background:linear-gradient(135deg,#7c5cff,#14b8a6)!important;animation:fabglow 2.2s ease-in-out infinite}
+.fab svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.fab b{position:absolute;top:-4px;right:-4px;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:99px;background:#e0242b;color:#fff;font-size:.75rem;line-height:22px}
+.fab b[hidden]{display:none}
+html body button.fab.bump{animation:bump .45s ease,fabglow 2.2s ease-in-out .45s infinite}
+@keyframes fabglow{0%,100%{box-shadow:0 0 14px #2dd4bf,0 0 30px #2dd4bf88,0 8px 20px #0008}50%{box-shadow:0 0 6px #2dd4bf88,0 0 12px #2dd4bf44,0 8px 20px #0008}}
+body.menu button.fab,body:has(#cart.open) button.fab{display:none!important}
+@media(prefers-reduced-motion:reduce){html body button.fab{animation:none;box-shadow:0 0 14px #2dd4bf88}}
 </style>
 </head>
 <body>
