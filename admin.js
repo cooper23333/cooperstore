@@ -29,8 +29,28 @@ function body(req) {
   });
 }
 
+// Змінені ціни (артикул → [нова, стара]) тримаються в пам'яті, щоб не питати базу на кожну сторінку
+let cache = null;
+const prices = () => cache || (cache = store.prices().catch((e) => { cache = null; throw e; }));
+const priced = (p, ov) => (Object.hasOwn(ov, p.sku) ? { price: ov[p.sku][0], old: ov[p.sku][1], changed: true } : { price: p.price, old: p.old, changed: false });
+
+async function setPrice(d, res) {
+  const p = CATALOG.find((x) => x.sku === str(d.sku, 40));
+  if (!p) return send(res, 404, { error: 'Товар не знайдено' });
+  let value = null;
+  if (d.reset !== true) {
+    const price = Number(d.price), old = Number(d.old || 0);
+    const ok = (n) => Number.isInteger(n) && n >= 0 && n <= 1000000;
+    if (!ok(price) || price < 1 || !ok(old)) return send(res, 400, { error: 'Ціна має бути цілим числом гривень, нова — більше нуля' });
+    value = [price, old];
+  }
+  await store.setPrice(p.sku, value);
+  cache = null;
+  send(res, 200, { ok: true, ...priced(p, await prices()) });
+}
+
 // Товари замовлення: назва й ціна беруться з каталогу, а не з браузера покупця
-function items(list, allowPrice) {
+function items(list, allowPrice, ov) {
   const out = [];
   for (const x of Array.isArray(list) ? list.slice(0, 60) : []) {
     const sku = str(x.sku, 40);
@@ -38,7 +58,7 @@ function items(list, allowPrice) {
     const qty = Math.min(999, Math.max(1, Math.round(Number(x.qty)) || 1));
     const p = CATALOG[i];
     const price = allowPrice && Number.isFinite(Number(x.price)) && x.price !== '' && x.price != null
-      ? Math.max(0, Math.round(Number(x.price))) : (p ? p.price : 0);
+      ? Math.max(0, Math.round(Number(x.price))) : (p ? priced(p, ov).price : 0);
     if (p) out.push({ i, sku, name: p.name, price, qty });
     else if (allowPrice && x.name) out.push({ i: null, sku, name: str(x.name), price, qty });
   }
@@ -56,7 +76,7 @@ function fields(d) {
 const total = (list) => list.reduce((s, x) => s + x.price * x.qty, 0);
 
 async function addOrder(d, text) {
-  const list = items(d.items);
+  const list = items(d.items, false, await prices());
   return store.add({
     createdAt: new Date().toISOString(), status: 'new', ...fields(d), items: list, total: total(list),
     text, ttn: '', note: '', token: crypto.randomBytes(12).toString('hex'),
@@ -110,7 +130,7 @@ async function update(d, res) {
   if (d.note !== undefined) o.note = str(d.note, 1000);
   if (d.edit) {
     Object.assign(o, fields(d.edit));
-    o.items = items(d.edit.items, true);
+    o.items = items(d.edit.items, true, await prices());
     o.total = total(o.items);
   }
   o.updatedAt = new Date().toISOString();
@@ -138,7 +158,11 @@ async function handle(req, res, url) {
       const [orders, visits] = await Promise.all([store.list(), store.visits()]);
       return send(res, 200, { orders: orders.map(({ token, ...o }) => o), visits, storage: store.kind, sold: [...SOLD] });
     }
-    if (p === '/admin/api/catalog') return send(res, 200, CATALOG);
+    if (p === '/admin/api/catalog') {
+      const ov = await prices();
+      return send(res, 200, CATALOG.map((x, i) => ({ i, sku: x.sku, name: x.name, ...priced(x, ov) })));
+    }
+    if (p === '/admin/api/price' && req.method === 'POST') return await setPrice(await body(req), res);
     if (p === '/admin/api/order' && req.method === 'POST') return await update(await body(req), res);
     send(res, 404, {});
   } catch (e) {
@@ -147,4 +171,4 @@ async function handle(req, res, url) {
   }
 }
 
-module.exports = { handle, addOrder, statuses, store };
+module.exports = { handle, addOrder, statuses, store, prices };

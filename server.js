@@ -63,14 +63,17 @@ const img = (url) => {
   return i < 0 ? '' : `\n<meta property="og:image" content="${SITE}/img/${i}.jpg">\n<meta name="twitter:card" content="summary_large_image">`;
 };
 
-function page(res, code, title, desc, url) {
-  const head = `<title>${esc(title)}</title>
+async function page(res, code, title, desc, url) {
+  // змінені в адмінпанелі ціни; якщо база не відповідає за 3 с, показуємо ціни з каталогу
+  const prices = await Promise.race([admin.prices().catch(() => ({})), new Promise((r) => setTimeout(r, 3000, {}).unref())]);
+  const head = `<script>window.PRICES=${JSON.stringify(prices).replace(/</g, '\\u003c')}</script>
+<title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${esc(url)}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${esc(url)}">${img(url)}`;
-  res.writeHead(code, { 'Content-Type': TYPES['.html'] });
+  res.writeHead(code, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-cache' });
   res.end(HTML.replace(/<title>[^<]*<\/title>/, () => head));
 }
 

@@ -1,6 +1,6 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
-const NAMES = { new: 'Нове', accepted: 'Прийнято', shipped: 'В дорозі', done: 'Виконано', rejected: 'Відхилено' };
+const NAMES = { new: 'В обробці', accepted: 'Прийнято', shipped: 'В дорозі', done: 'Виконано', rejected: 'Відхилено' };
 let data = { orders: [], visits: {}, sold: [] }, filter = '', catalog = null;
 
 // Увесь текст вставляється як текст, а не як HTML: дані покупців не можуть виконати код
@@ -39,6 +39,7 @@ function card(title, value, note) {
 
 function render() {
   $('warn').hidden = data.storage === 'db';
+  $('warn').dataset.on = data.storage === 'db' ? '' : '1';
   $('warn').textContent = 'База даних не підключена: замовлення зберігаються тимчасово і зникнуть після перезапуску сервера. Додайте в Render змінну DATABASE_URL.';
   const now = new Date(), today = day(now);
   const days = [...Array(30)].map((_, k) => day(new Date(now - k * 864e5)));
@@ -49,7 +50,7 @@ function render() {
   const clients = new Set(data.orders.map((o) => o.customer.phone.replace(/\D/g, '')).filter(Boolean));
   const visits = (list) => list.reduce((s, d) => s + (data.visits[d] || 0), 0);
   $('cards').replaceChildren(
-    card('Нові замовлення', data.orders.filter((o) => o.status === 'new').length, 'чекають на вас'),
+    card('В обробці', data.orders.filter((o) => o.status === 'new').length, 'чекають на вас'),
     card('Продажі', sold.length, 'за 30 днів: ' + sold.filter(in30).length),
     card('Виручка', money(sum(sold)), 'за 30 днів: ' + money(sum(sold.filter(in30)))),
     card('Середній чек', money(sold.length ? Math.round(sum(sold) / sold.length) : 0)),
@@ -163,6 +164,56 @@ async function edit(o) {
   );
   dlg.showModal();
 }
+
+// Вкладки
+function tab(name) {
+  for (const t of ['orders', 'goods']) { $('p-' + t).hidden = t !== name; $('t-' + t).classList.toggle('on', t === name); }
+  if (name === 'goods') loadGoods();
+}
+$('t-orders').onclick = () => tab('orders');
+$('t-goods').onclick = () => tab('goods');
+
+async function loadGoods() {
+  try { catalog = await api('catalog'); } catch (e) { alert(e.message); return; }
+  $('goods').replaceChildren(...catalog.map(goodRow));
+  findGoods();
+}
+function findGoods() {
+  const q = $('gsearch').value.trim().toLowerCase();
+  let n = 0;
+  for (const r of $('goods').children) { r.hidden = !!q && !r.dataset.q.includes(q); if (!r.hidden) n++; }
+  $('gcount').textContent = '(' + n + ')';
+}
+function goodRow(p) {
+  const row = el('div', '', 'good'), im = el('img'), info = el('div'), msg = el('small');
+  row.dataset.q = (p.sku + ' ' + p.name).toLowerCase();
+  im.src = '/img/' + p.i + '.jpg'; im.alt = ''; im.loading = 'lazy';
+  info.append(el('p', p.name), el('small', 'Артикул: ' + p.sku));
+  const num = (label, value) => {
+    const w = el('label', label), i = el('input');
+    i.type = 'number'; i.min = 0; i.step = 1; i.inputMode = 'numeric'; i.value = value || '';
+    w.append(i); return [w, i];
+  };
+  const [ow, old] = num('Стара ціна', p.old), [nw, price] = num('Нова ціна', p.price);
+  const reset = btn('Як було', () => put({ sku: p.sku, reset: true }), 'alt');
+  reset.hidden = !p.changed;
+  const save = btn('Зберегти', () => put({ sku: p.sku, price: Number(price.value), old: Number(old.value || 0) }), 'ok');
+  async function put(payload) {
+    save.disabled = reset.disabled = true; msg.textContent = '';
+    try {
+      const r = await api('price', payload);
+      old.value = r.old || ''; price.value = r.price; reset.hidden = !r.changed;
+      msg.textContent = r.old && r.old <= r.price ? 'Збережено. Стара не більша за нову, тому знижка не показується.' : 'Збережено ✓';
+    } catch (e) { msg.textContent = e.message; }
+    save.disabled = reset.disabled = false;
+  }
+  for (const i of [old, price]) i.onkeydown = (e) => { if (e.key === 'Enter') save.click(); };
+  const acts = el('div', '', 'gacts'); acts.append(save, reset, msg);
+  row.append(im, info, ow, nw, acts);
+  return row;
+}
+$('gsearch').oninput = findGoods;
+tab('orders');
 
 $('login').onsubmit = async (e) => {
   e.preventDefault();
