@@ -296,6 +296,13 @@ html body .pick .add{flex:1;min-width:0;height:40px;padding:0 8px;white-space:no
 #grid .row strong,#grid .row s{white-space:nowrap}
 #prod .pick{max-width:300px;margin:6px 0 10px}
 @media(max-width:760px){#grid .pick{flex-direction:column;align-items:stretch}#grid .step{justify-content:space-between}#grid .step input.qty{flex:1}#grid .pick .add{flex:none;width:100%}}
+.rel{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:12px}
+.rel article{display:flex;flex-direction:column;gap:10px;min-width:0;padding:12px;cursor:pointer}
+.rel h3{margin:0;font-size:.95rem;line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.rel h3 a{color:inherit;text-decoration:none}
+.rel article>span{margin-top:auto;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+.rel strong,.rel s{white-space:nowrap}
+@media(max-width:760px){.rel{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.rel .pick{flex-direction:column;align-items:stretch}.rel .step{justify-content:space-between}.rel .step input.qty{flex:1}html body .rel .pick .add{flex:none;width:100%}}
 </style>
 </head>
 <body>
@@ -600,7 +607,55 @@ $('tabs').addEventListener('pointerleave',()=>{lastTick=null});
 $('tabs').addEventListener('click',tick,true);
 const DESC={},prod=el('section');prod.id='prod';prod.hidden=true;document.querySelector('main').append(prod);
 let shopY=0,wasProd=false;
-document.addEventListener('click',e=>{const p=e.target.closest('#grid article[data-id] .pic, #grid article[data-id] h3');if(!p)return;e.preventDefault();shopY=scrollY;location.hash='p/'+SLUG[p.closest('article').dataset.id]});
+document.addEventListener('click',e=>{const p=e.target.closest('#grid article[data-id] .pic, #grid article[data-id] h3, .rel article[data-id] .pic, .rel article[data-id] h3');if(!p)return;e.preventDefault();if(p.closest('#grid'))shopY=scrollY;location.hash='p/'+SLUG[p.closest('article').dataset.id]});
+// Супутні товари: що підсунути до підкатегорії (слова шукаються в назві)
+const RELATED={
+ 'Павербанки':[/кабель/i,'Зарядки та живлення','Навушники'],
+ 'Мишки':[/килимок для миші/i,'Клавіатури','Навушники'],
+ 'Клавіатури':['Мишки',/килимок для миші/i,'Навушники'],
+ 'Геймпади':['Навушники','Павербанки',/кабель/i],
+ 'Навушники':['Павербанки',/кабель/i,'Колонки'],
+ 'Колонки':['Павербанки','Карти пам’яті та флешки',/кабель/i],
+ 'Мікрофони':['Навушники','Карти пам’яті та флешки'],
+ 'Чохли та захисне скло':[/кабель/i,'Павербанки','Навушники'],
+ 'Зарядки та живлення':[/кабель/i,'Павербанки'],
+ 'Килимки та кабелі':['Мишки','Клавіатури','Павербанки'],
+ 'Карти пам’яті та флешки':['Колонки','Відеоняні','Відеодзвінки'],
+ 'Годинники':['Рюкзаки та жилети','Трекери'],
+ 'Годування та напування':['Іграшки для тварин','Трекери'],
+ 'Іграшки для тварин':['Годування та напування','Трекери'],
+ 'Відеоняні':['Догляд за малюком','Іграшки','Карти пам’яті та флешки'],
+ 'Догляд за малюком':['Відеоняні','Іграшки'],
+ 'Радіокеровані моделі':['Павербанки','Іграшки'],
+ 'Гоління та стрижка':['Манікюр і педикюр','Обличчя, волосся, масаж','Напої та подарунки'],
+ 'Автоаксесуари':[/кабель/i,'Трекери','Павербанки']
+};
+function related(i){
+ const sub=SUB[i],out=[],brand=BRANDS.find(b=>P[i][0].toLowerCase().includes(b.toLowerCase()));
+ const take=(test,max=1)=>{
+  const list=P.map((_,k)=>k).filter(k=>k!==i&&!out.includes(k)&&test(k));if(!list.length)return;
+  // спершу той самий бренд, далі різні товари для різних сторінок
+  const same=brand?list.filter(k=>P[k][0].toLowerCase().includes(brand.toLowerCase())):[],from=same.length?same:list;
+  for(let n=0;n<max&&n<from.length&&out.length<4;n++)out.push(from[(i+n)%from.length]);
+ };
+ // чохол і скло мають пасувати до тієї самої моделі телефону
+ const model=P[i][0].match(/redmi 14c|poco c75/i);
+ if(model)take(k=>SUB[k]===sub&&P[k][0].toLowerCase().includes(model[0].toLowerCase()),2);
+ const rules=RELATED[sub]||[];
+ for(const r of rules)take(k=>typeof r==='string'?SUB[k]===r:r.test(P[k][0])&&SUB[k]!==sub&&!/павербанк|power ?bank|тример/i.test(P[k][0]));
+ for(const r of rules)if(typeof r==='string')take(k=>SUB[k]===r,4-out.length);
+ if(!model&&sub!=='Чохли та захисне скло'){take(k=>sub?SUB[k]===sub:P[k][1]===P[i][1],4-out.length);take(k=>P[k][1]===P[i][1],4-out.length)}
+ return out.slice(0,4);
+}
+function relatedBlock(i){
+ const list=el('div','','rel');
+ for(const k of related(i)){
+  const p=P[k],a=el('article'),title=el('h3'),go=el('a',p[0]);a.dataset.id=k;
+  go.href=(PRETTY?'/ua/':'#p/')+SLUG[k];title.append(go);
+  a.append(Object.assign(el('div','','pic'),{innerHTML:p[3]}),title,price(p),buyRow(k));list.append(a);
+ }
+ return list;
+}
 function product(){
  const at=BYSLUG.get(productSlug()),p=P[at];
  prettyUrl();document.title=p?p[0]+' — CooperStore':'CooperStore — магазин';
@@ -610,6 +665,7 @@ function product(){
  const pick=buyRow(i);info.append(el('h2',p[0]),el('p','Артикул: '+p[6],'sku'),price(p),pick,btn('Купити зараз',()=>{const q=pick.qty();checkout([p[0]+' [арт. '+p[6]+'] × '+q+(p[2]?' = '+q*p[2]+' грн':'')],q*p[2])},'buy'));
  top.append(Object.assign(el('div','','big'),{innerHTML:p[3]}),info);
  prod.replaceChildren(btn('Назад до магазину',()=>{location.hash='shop'},'alt'),top,el('h3','Опис'),el('p',i in DESC?DESC[i]||'У файлі з Prom для цього товару немає опису.':'Завантажуємо опис…','desc'));
+ prod.append(el('h3','Рекомендовані супутні товари'),relatedBlock(i));
 }
 addEventListener('hashchange',()=>{product();if(!prod.hidden)scrollTo(0,0)});
 addEventListener('popstate',()=>{product();if(!prod.hidden)scrollTo(0,0)});
