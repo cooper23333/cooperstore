@@ -1,0 +1,150 @@
+// Адмінпанель: вхід за паролем (ADMIN_PASSWORD у Render), замовлення та аналітика.
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const store = require('./store');
+
+const CATALOG = JSON.parse(fs.readFileSync(path.join(__dirname, 'catalog.json'), 'utf8'));
+const STATUSES = ['new', 'accepted', 'shipped', 'done', 'rejected'];
+const SOLD = new Set(['accepted', 'shipped', 'done']);
+const PASS = process.env.ADMIN_PASSWORD || '';
+const enabled = PASS.length >= 8;
+const KEY = crypto.createHash('sha256').update('session|' + PASS + '|' + (process.env.DATABASE_URL || '')).digest();
+const fails = new Map();
+
+const str = (v, n = 200) => String(v ?? '').trim().slice(0, n);
+const ipOf = (req) => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',').pop().trim();
+
+function send(res, code, data, headers = {}) {
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers });
+  res.end(JSON.stringify(data));
+}
+
+function body(req) {
+  return new Promise((resolve, reject) => {
+    let s = '';
+    req.on('data', (d) => { s += d; if (s.length > 40000) { req.destroy(); reject(new Error('big')); } });
+    req.on('end', () => { try { resolve(JSON.parse(s)); } catch (e) { reject(e); } });
+    req.on('error', reject);
+  });
+}
+
+// Товари замовлення: назва й ціна беруться з каталогу, а не з браузера покупця
+function items(list, allowPrice) {
+  const out = [];
+  for (const x of Array.isArray(list) ? list.slice(0, 60) : []) {
+    const sku = str(x.sku, 40);
+    const i = CATALOG[x.i] && CATALOG[x.i].sku === sku ? x.i : CATALOG.findIndex((p) => p.sku === sku);
+    const qty = Math.min(999, Math.max(1, Math.round(Number(x.qty)) || 1));
+    const p = CATALOG[i];
+    const price = allowPrice && Number.isFinite(Number(x.price)) && x.price !== '' && x.price != null
+      ? Math.max(0, Math.round(Number(x.price))) : (p ? p.price : 0);
+    if (p) out.push({ i, sku, name: p.name, price, qty });
+    else if (allowPrice && x.name) out.push({ i: null, sku, name: str(x.name), price, qty });
+  }
+  return out;
+}
+
+function fields(d) {
+  const c = d.customer || {}, v = d.delivery || {};
+  return {
+    customer: { name: str(c.name, 60), surname: str(c.surname, 60), middle: str(c.middle, 60), phone: str(c.phone, 30) },
+    delivery: { way: str(v.way, 60), city: str(v.city, 160), post: str(v.post, 200) },
+    pay: str(d.pay, 60),
+  };
+}
+const total = (list) => list.reduce((s, x) => s + x.price * x.qty, 0);
+
+async function addOrder(d, text) {
+  const list = items(d.items);
+  return store.add({
+    createdAt: new Date().toISOString(), status: 'new', ...fields(d), items: list, total: total(list),
+    text, ttn: '', note: '', token: crypto.randomBytes(12).toString('hex'),
+  });
+}
+
+// Статуси для кабінету покупця: тільки за власним номером і секретним ключем замовлення
+async function statuses(params) {
+  const out = {};
+  for (const pair of String(params.get('o') || '').split(',').slice(0, 10)) {
+    const [id, token] = pair.split(':');
+    const o = /^\d{1,9}$/.test(id) && await store.get(Number(id));
+    if (o && o.token === token) out[id] = { status: o.status, ttn: o.ttn, total: o.total };
+  }
+  return out;
+}
+
+const sign = (exp) => exp + '.' + crypto.createHmac('sha256', KEY).update(String(exp)).digest('hex');
+function authed(req) {
+  const m = /(?:^|;\s*)adm=(\d+)\.([0-9a-f]{64})/.exec(req.headers.cookie || '');
+  if (!enabled || !m || Number(m[1]) < Date.now()) return false;
+  return crypto.timingSafeEqual(Buffer.from(sign(m[1]).split('.')[1]), Buffer.from(m[2]));
+}
+const cookie = (value, age, req) => `adm=${value}; Path=/admin; HttpOnly; SameSite=Strict; Max-Age=${age}`
+  + (req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
+
+async function login(req, res) {
+  if (!enabled) return send(res, 503, { error: 'Пароль ще не задано. Додайте в Render змінну ADMIN_PASSWORD (щонайменше 8 символів).' });
+  const ip = ipOf(req), now = Date.now();
+  const times = (fails.get(ip) || []).filter((t) => now - t < 900000);
+  if (times.length >= 5) return send(res, 429, { error: 'Забагато спроб. Зачекайте 15 хвилин.' });
+  const d = await body(req);
+  const h = (s) => crypto.createHash('sha256').update(String(s)).digest();
+  if (!crypto.timingSafeEqual(h(d.password), h(PASS))) {
+    fails.set(ip, [...times, now]);
+    return send(res, 401, { error: 'Невірний пароль' });
+  }
+  fails.delete(ip);
+  send(res, 200, { ok: true }, { 'Set-Cookie': cookie(sign(now + 7 * 864e5), 7 * 86400, req) });
+}
+
+async function update(d, res) {
+  const o = await store.get(Number(d.id));
+  if (!o) return send(res, 404, { error: 'Замовлення не знайдено' });
+  if (d.remove === true) { await store.remove(o.id); return send(res, 200, { ok: true }); }
+  if (d.status !== undefined) {
+    if (!STATUSES.includes(d.status)) return send(res, 400, { error: 'Невідомий статус' });
+    o.status = d.status;
+  }
+  if (d.ttn !== undefined) o.ttn = str(d.ttn, 40);
+  if (d.note !== undefined) o.note = str(d.note, 1000);
+  if (d.edit) {
+    Object.assign(o, fields(d.edit));
+    o.items = items(d.edit.items, true);
+    o.total = total(o.items);
+  }
+  o.updatedAt = new Date().toISOString();
+  await store.put(o);
+  send(res, 200, { ok: true });
+}
+
+const PAGE = { '/admin': ['admin.html', 'text/html'], '/admin/app.js': ['app.js', 'text/javascript'], '/admin/app.css': ['app.css', 'text/css'] };
+
+async function handle(req, res, url) {
+  try {
+    const p = url.pathname.replace(/\/$/, '');
+    if (PAGE[p]) {
+      res.writeHead(200, {
+        'Content-Type': PAGE[p][1] + '; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer',
+        'Content-Security-Policy': "default-src 'self'; frame-ancestors 'none'; form-action 'self'", 'X-Content-Type-Options': 'nosniff',
+      });
+      return res.end(fs.readFileSync(path.join(__dirname, 'admin', PAGE[p][0])));
+    }
+    if (req.method === 'POST' && !String(req.headers['content-type']).startsWith('application/json')) return send(res, 415, {});
+    if (p === '/admin/api/login' && req.method === 'POST') return await login(req, res);
+    if (!authed(req)) return send(res, 401, { error: enabled ? '' : 'Пароль ще не задано. Додайте в Render змінну ADMIN_PASSWORD (щонайменше 8 символів).' });
+    if (p === '/admin/api/logout' && req.method === 'POST') return send(res, 200, { ok: true }, { 'Set-Cookie': cookie('', 0, req) });
+    if (p === '/admin/api/data') {
+      const [orders, visits] = await Promise.all([store.list(), store.visits()]);
+      return send(res, 200, { orders: orders.map(({ token, ...o }) => o), visits, storage: store.kind, sold: [...SOLD] });
+    }
+    if (p === '/admin/api/catalog') return send(res, 200, CATALOG);
+    if (p === '/admin/api/order' && req.method === 'POST') return await update(await body(req), res);
+    send(res, 404, {});
+  } catch (e) {
+    console.log('Адмінпанель: ' + e.message);
+    if (!res.headersSent) send(res, 500, { error: 'Помилка сервера або бази даних' });
+  }
+}
+
+module.exports = { handle, addOrder, statuses, store };

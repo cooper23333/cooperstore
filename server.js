@@ -3,6 +3,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const admin = require('./admin');
 
 const ROOT = path.join(__dirname, 'public');
 const NP_URL = process.env.NP_URL || 'https://api.novaposhta.ua/v2.0/json/';
@@ -102,10 +103,18 @@ function order(req, res) {
   let body = '';
   req.on('data', (d) => { body += d; if (body.length > 20000) req.destroy(); });
   req.on('end', async () => {
-    let text;
-    try { text = String(JSON.parse(body).text || '').slice(0, 3900); } catch (e) { text = ''; }
+    let text, data;
+    try { data = JSON.parse(body); text = String(data.text || '').slice(0, 3900); } catch (e) { text = ''; }
     if (!text) return send(res, 400, { sent: false });
-    console.log('ЗАМОВЛЕННЯ ' + JSON.stringify(text));
+    let saved;
+    try {
+      saved = await admin.addOrder(data, text);
+    } catch (e) {
+      // База недоступна: замовлення лишається в журналі, покупець бачить прохання зателефонувати
+      console.log('ЗАМОВЛЕННЯ НЕ ЗБЕРЕЖЕНО (' + e.message + ') ' + JSON.stringify(text));
+      return send(res, 500, { sent: false });
+    }
+    console.log('Нове замовлення № ' + saved.id);
     try {
       if (process.env.CRM_URL) await forward(process.env.CRM_URL, { text, createdAt: new Date().toISOString() });
       if (process.env.TG_TOKEN && process.env.TG_CHAT) {
@@ -114,13 +123,19 @@ function order(req, res) {
     } catch (e) {
       console.log('Не вдалося переслати замовлення далі');
     }
-    send(res, 200, { sent: true });
+    send(res, 200, { sent: true, id: saved.id, token: saved.token });
   });
 }
 
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
+  if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) return admin.handle(req, res, url);
   if (url.pathname === '/np') return novaPoshta(url.searchParams, res);
+  if (url.pathname === '/order-status') return admin.statuses(url.searchParams).then((o) => send(res, 200, o), () => send(res, 500, {}));
+  // перегляди сторінок (без роботів) для аналітики
+  if (req.method === 'GET' && (url.pathname === '/' || url.pathname.startsWith('/ua/')) && /Mozilla/.test(req.headers['user-agent'] || '') && !/bot|crawl|spider|preview|externalhit/i.test(req.headers['user-agent'])) {
+    admin.store.visit().catch(() => {});
+  }
   if (url.pathname === '/order' && req.method === 'POST') return order(req, res);
   if (url.pathname === '/' || url.pathname === '/index.html') return page(res, 200, HOME[0], HOME[1], SITE + '/');
   // /ua/назва-товару відкриває ту саму сторінку з власним заголовком

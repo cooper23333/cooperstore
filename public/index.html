@@ -780,7 +780,9 @@ async function orderDone(text,lines,way,payIcon,pay,sum){
  dlg.replaceChildren(xBtn(),el('h2','Дякуємо!','ctitle'),turtle,msg,items,meta,acts);dlg.scrollTop=0;
  // замовлення йде на сервер одразу, щоб не загубилося, якщо вікно закриють
  const entry=me.orders[0];
- const post=async()=>{try{const r=await fetch('/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});if(!r.ok||(await r.json()).sent!==true)return false;me.sent=[entry,...(me.sent||[])].slice(0,10);store();return true}catch(e){return false}};
+ const payload={text,pay,delivery:{way,city:me.addr,post:me.post},customer:{name:me.name,surname:me.surname,middle:me.middle,phone:me.phone},
+  items:lines.map(l=>{const i=P.findIndex(x=>l.includes('[арт. '+x[6]+']'));return i<0?null:{i,sku:P[i][6],qty:+(l.match(/× (\d+)/)||[])[1]||1}}).filter(Boolean)};
+ const post=async()=>{try{const r=await fetch('/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!r.ok)return false;const j=await r.json();if(j.sent!==true)return false;if(j.id)me.srv={...me.srv,[entry]:{id:j.id,t:j.token}};me.sent=[entry,...(me.sent||[])].slice(0,10);store();return true}catch(e){return false}};
  let sending=post();
  const ok=btn('Підтвердити',async()=>{
   ok.disabled=true;
@@ -832,6 +834,13 @@ let me={orders:[]};
 try{me={...me,...JSON.parse(localStorage.getItem('me'))}}catch(e){}
 // Мої замовлення списком: дата, фото, назва, сума, статус
 const STAGES=['Прийнято','В дорозі','Виконано'];
+// статуси замовлень, які продавець змінює в адмінпанелі
+async function syncStatus(){
+ const mine=Object.values(me.srv||{}).slice(-10);if(!PRETTY||!mine.length)return;
+ try{const j=await(await fetch('/order-status?o='+mine.map(x=>x.id+':'+x.t).join(','))).json();for(const x of mine)if(j[x.id]){x.s=j[x.id].status;x.ttn=j[x.id].ttn}store()}catch(e){}
+}
+addEventListener('hashchange',()=>{if(location.hash==='#cabinet')syncStatus()});
+setTimeout(()=>{if(location.hash==='#cabinet')syncStatus()},0);
 function history_(){
  const list=me.orders;
  if(!list.length){$('hist').replaceChildren(el('p','Замовлень ще немає. Ваші замовлення з’являться тут після оформлення в кошику.'));return}
@@ -844,7 +853,9 @@ function history_(){
    line.append(ico,el('span',m?m[1]+(m[3]>1?' × '+m[3]:''):t,'oname'));goods.append(line);
   }
   const sent=(me.sent||[]).includes(o),st=el('div','','ostat');
-  if(sent)st.append(...STAGES.map((x,n)=>el('span',x,n===0?'on':'')));else st.append(el('span','Не надіслано продавцю','wait'));
+  const srv=(me.srv||{})[o],state=srv&&srv.s;
+  if(state==='rejected')st.append(el('span','Відхилено','wait'));else if(state==='new')st.append(el('span','Очікує підтвердження','wait'));
+  else if(sent){const at=state==='shipped'?1:state==='done'?2:0;st.append(...STAGES.map((x,n)=>el('span',x,n===at?'on':'')));if(srv&&srv.ttn)st.append(el('span','ТТН: '+srv.ttn))}else st.append(el('span','Не надіслано продавцю','wait'));
   const [day,hour]=head.slice(0,cut).split(' '),when=el('time',day);if(hour)when.append(el('small',hour));
   row.append(when,goods,el('strong',total),st);
   return row}));
@@ -1225,6 +1236,8 @@ addEventListener('hashchange',route);addEventListener('popstate',route);route();
 Не надіслано продавцю=Не отправлен продавцу
 Про компанію=О компании
 Пам’ять:=Память:
+Очікує підтвердження=Ожидает подтверждения
+Відхилено=Отклонено
 Поширити=Поделиться
 Поширити товар=Поделиться товаром
 Пошта=Почта
