@@ -828,7 +828,7 @@ function checkout(lines,sum){
   else if(t==='Оплата при отриманні')info.replaceChildren(el('p','Ви оплачуєте товар під час отримання у відділенні Нової пошти. Сума: '+sum+' грн.'));
   else if(t==='Частинами monobank')info.replaceChildren(el('p','Оплата частинами від monobank. Продавець зв’яжеться з вами та оформить її після підтвердження замовлення. Сума: '+sum+' грн.'));
   else if(link){const a=el('a','Перейти до оплати: '+t,'paylink');a.href=link;a.target='_blank';a.rel='noopener';info.replaceChildren(a,el('p','Сума до сплати: '+sum+' грн.'))}
-  else if(window.PAY_ONLINE)info.replaceChildren(logos('plata'),el('p','Після підтвердження замовлення з’явиться кнопка оплати на захищеній сторінці monobank. Сума: '+sum+' грн.'));
+  else if(window.PAY_ONLINE)info.replaceChildren(logos('plata'),el('p','Після підтвердження замовлення відкриється захищена сторінка оплати monobank. Сума: '+sum+' грн.'));
   else info.replaceChildren(el('p','Онлайн-оплата ще не підключена. Продавець надішле посилання на оплату ('+t+') після оформлення.'));
  }
  // Картка, Apple Pay і Google Pay вибираються вже на сторінці monobank, тому тут одна кнопка
@@ -1275,6 +1275,7 @@ addEventListener('hashchange',route);addEventListener('popstate',route);route();
 Оплата monobank=Оплата monobank
 Картка, Apple Pay, Google Pay=Карта, Apple Pay, Google Pay
 Переходимо до оплати…=Переходим к оплате…
+Після підтвердження замовлення відкриється захищена сторінка оплати monobank. Сума: =После подтверждения заказа откроется защищённая страница оплаты monobank. Сумма: 
 Відхилено=Отклонено
 Поширити=Поделиться
 Поширити товар=Поделиться товаром
