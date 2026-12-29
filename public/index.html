@@ -532,7 +532,6 @@ main,header,footer{padding-left:max(14px,env(safe-area-inset-left));padding-righ
 dialog{max-height:90vh;max-height:90dvh;max-width:calc(100vw - 16px)}
 }
 html body #grid article,html body .hgrid article{position:relative}
-html body #grid article button.share,html body #home .hgrid button.share{position:absolute;top:18px;right:18px;z-index:4;display:grid;place-items:center;width:36px;height:36px;min-width:0;padding:0;margin:0;border-radius:50%;color:#fff;background:#101114cc!important;border:1px solid #ffffff55}
 .share svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2}
 html body .ptop button.share.wide{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;width:auto;margin:6px 0;padding:9px 16px}
 dialog.sharebox{width:min(420px,calc(100vw - 24px));box-sizing:border-box;padding:20px;border-radius:22px;border:1px solid #ffffff33;background:#15161b;color:#fff;text-align:center}
@@ -707,7 +706,7 @@ function shop(){
    a.append(sw,label);paint(hue);
   }
   for(const b of BRANDS)if(p[0].toLowerCase().includes(b.toLowerCase()))a.append(btn(b,()=>{cat=b;$('q').value='';shop();$('grid').scrollIntoView({behavior:'smooth'})},'alt brand'));
-  a.append(r,shareBtn(i));const v=varRow(i,j=>{const n=card(j);a.replaceWith(n)});if(v)r.before(v);return a};
+  a.append(r);const v=varRow(i,j=>{const n=card(j);a.replaceWith(n)});if(v)r.before(v);return a};
  const list=P.map((p,i)=>fits(p,i)?i:-1).filter(i=>i>=0);
  // від кожної групи різновидів показуємо одну картку
  const shown=list.filter(i=>{const g=VARS.find(g=>g.some(x=>x[0]===i));if(!g)return true;const own=g.map(x=>x[0]).filter(j=>list.includes(j));return i===(own.includes(picked.get(g))?picked.get(g):own[0])});
@@ -1123,7 +1122,7 @@ for(let n=0;best.length<12&&n<4;n++)for(const c in TREE){const i=inCat(c).find(i
 const deals=el('div','','hdeals'),grid=el('div','','hgrid');
 for(const i of best){const p=P[i],a=el('article'),title=el('h3'),go=el('a',p[0]);a.dataset.id=i;go.href=(PRETTY?'/ua/':'#p/')+SLUG[i];title.append(go);
  const add=btn('У кошик',()=>{cart[i]=(cart[i]||0)+1;basket();add.textContent='Додано ✓';setTimeout(()=>add.textContent='У кошик',1200)},'add');
- a.append(el('em',pct(off(p))),pic(i,'pic'),title,price(p),add,shareBtn(i));grid.append(a)}
+ a.append(el('em',pct(off(p))),pic(i,'pic'),title,price(p),add);grid.append(a)}
 const more=btn('Увесь каталог',()=>openCat(),'alt hmore');
 deals.append(el('h2','Акції дня'),grid,more);
 // стрілки для рядів, які не вміщаються: мишкою їх інакше не прокрутити
