@@ -111,7 +111,7 @@ button.ttn{background:none;border:0;padding:4px;font-weight:400}
 @media print{body{background:#fff;color:#000}#app,#dlg{display:none!important}#print{display:block}#print section{break-inside:avoid;border-bottom:1px dashed #999;padding:8px 0}}
 :root{color-scheme:dark}
 /* менші кнопки */
-button,a.alt{font-size:.82rem;padding:5px 10px;border-radius:9px}
+button,button.alt,a.alt{font-size:.82rem;padding:5px 10px;border-radius:9px}
 #nav button{font-size:.9rem;padding:7px 16px}
 #allbar select{padding:4px 8px;font-size:.82rem}
 #allbar input[type=checkbox]{width:18px;height:18px}
