@@ -48,11 +48,46 @@ async function novaPoshta(params, res) {
   }
 }
 
+// SEO: заголовок і опис для кожного товару, карта сайту
+const SITE = (process.env.SITE_URL || process.env.RENDER_EXTERNAL_URL || 'https://cooperstore.onrender.com').replace(/\/$/, '');
+const SEO = JSON.parse(fs.readFileSync(path.join(__dirname, 'seo.json'), 'utf8'));
+const HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const HOME = ['CooperStore — магазин', 'Інтернет-магазин CooperStore: електроніка, товари для дому, спорту, дітей і тварин. Доставка Новою поштою.'];
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function page(res, code, title, desc, url) {
+  const head = `<title>${esc(title)}</title>
+<meta name="description" content="${esc(desc)}">
+<link rel="canonical" href="${esc(url)}">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:url" content="${esc(url)}">`;
+  res.writeHead(code, { 'Content-Type': TYPES['.html'] });
+  res.end(HTML.replace(/<title>[^<]*<\/title>/, () => head));
+}
+
+function text(res, type, body) {
+  res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' });
+  res.end(body);
+}
+
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/np') return novaPoshta(url.searchParams, res);
-  // /ua/назва-товару відкриває ту саму сторінку
-  const name = url.pathname === '/' || /^\/ua\/[a-z0-9-]+\/?$/.test(url.pathname) ? 'index.html' : url.pathname.slice(1);
+  if (url.pathname === '/' || url.pathname === '/index.html') return page(res, 200, HOME[0], HOME[1], SITE + '/');
+  // /ua/назва-товару відкриває ту саму сторінку з власним заголовком
+  const product = url.pathname.match(/^\/ua\/([a-z0-9-]+)\/?$/);
+  if (product) {
+    const slug = product[1];
+    if (!Object.hasOwn(SEO, slug)) return page(res, 404, HOME[0], HOME[1], SITE + '/');
+    return page(res, 200, SEO[slug][0] + ' — CooperStore', SEO[slug][1], SITE + '/ua/' + slug);
+  }
+  if (url.pathname === '/robots.txt') return text(res, 'text/plain', `User-agent: *\nDisallow: /np\nSitemap: ${SITE}/sitemap.xml\n`);
+  if (url.pathname === '/sitemap.xml') {
+    const urls = ['/', ...Object.keys(SEO).map((k) => '/ua/' + k)].map((u) => `<url><loc>${esc(SITE + u)}</loc></url>`);
+    return text(res, 'application/xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join('')}</urlset>`);
+  }
+  const name = url.pathname.slice(1);
   if (!FILES.has(name)) { res.writeHead(404); return res.end('Not found'); }
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(name)] || 'application/octet-stream' });
   fs.createReadStream(path.join(ROOT, name)).pipe(res);

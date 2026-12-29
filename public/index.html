@@ -256,6 +256,35 @@ html body .nplist button:hover{background:#8883!important}
 .payinfo p{overflow-wrap:anywhere;user-select:text}
 footer .pm{display:flex;align-items:center;gap:8px}
 footer .pm svg{width:20px;height:20px;margin:0;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.burger{display:none}
+.shade{display:none}
+@media(max-width:760px){
+header .burger{display:flex!important;align-items:center;justify-content:center;width:44px;height:40px;flex:none;padding:0}
+.burger svg{width:22px;height:22px;stroke:currentColor;stroke-width:2;stroke-linecap:round;fill:none}
+html body header .logo{font-size:1.55rem}
+main,header,footer{padding:16px}
+html body #tabs{position:fixed;left:0;top:0;bottom:0;z-index:60;width:min(300px,84vw);display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:8px;margin:0;padding:18px 16px 40px;overflow-y:auto;overscroll-behavior:contain;background:#101114f7;border-right:1px solid #ffffff26;border-radius:0 22px 22px 0;transform:translateX(-105%);visibility:hidden;transition:transform .25s,visibility .25s;max-height:none}
+html body.menu #tabs{transform:none;visibility:visible}
+html body #tabs::before{content:'Категорії';font-size:1.3rem;font-weight:700;margin-bottom:6px}
+html body #tabs button{flex:none;width:100%;text-align:left;margin:0;min-height:44px}
+html body #tabs button.sub{width:calc(100% - 16px);margin-left:16px}
+:root[data-theme="light"] body #tabs{background:#fffffff7}
+body.menu{overflow:hidden}
+body.menu .shade{display:block;position:fixed;inset:0;z-index:55;background:#000a}
+.layout{margin-top:14px;gap:0}
+#grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+}
+@media(prefers-reduced-motion:reduce){html body #tabs{transition:none}}
+@media(max-width:760px){
+html body header .logo{margin-right:auto;margin-left:10px}
+#grid article{min-width:0;padding:10px}
+#grid article .row{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+#grid article .row>span{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}
+#grid article .row strong,#grid article .row s{white-space:nowrap}
+html body #grid article .row button{width:100%;white-space:nowrap}
+.banner .robot{max-height:130px;width:auto;margin:0 auto}
+.banner{min-height:0!important;height:auto!important}
+}
 </style>
 </head>
 <body>
@@ -567,6 +596,21 @@ product();
 {const t=el('script');t.src='/desc.js';document.body.append(t)}
 function addPhotos(d){for(const k in d)P[k][3]='<img src="'+d[k]+'" alt="" loading="lazy">';shop();basket();product()}
 for(let n=1;n<=6;n++){const t=el('script');t.src='/photos'+n+'.js';t.async=false;document.body.append(t)}
+
+// Меню категорій на телефоні
+{const burger=btn('',()=>{
+  const away=document.body.classList.contains('prod')||document.body.classList.contains('cab');
+  const flip=()=>{document.body.classList.toggle('menu');burger.setAttribute('aria-expanded',document.body.classList.contains('menu'))};
+  if(!away)return flip();
+  addEventListener('hashchange',flip,{once:true});location.hash='shop';
+ },'alt burger'),shade=el('div','','shade'),close=()=>{document.body.classList.remove('menu');burger.setAttribute('aria-expanded','false')};
+ burger.setAttribute('aria-label','Категорії');burger.setAttribute('aria-expanded','false');
+ burger.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
+ document.querySelector('header').prepend(burger);document.body.append(shade);shade.onclick=close;
+ // Категорія з підкатегоріями розкривається, інший вибір закриває меню
+ $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||(TREE[b.textContent]||[]).length)return;close();$('grid').scrollIntoView({block:'start'})});
+ addEventListener('keydown',e=>{if(e.key==='Escape')close()});addEventListener('hashchange',close);
+}
 </script>
 </body>
 </html>
