@@ -493,6 +493,16 @@ body #home .htext h2{font-size:1.7rem;margin-bottom:6px}.htext p{margin-bottom:1
 .hbadge{display:none}
 html body #home .hprev,html body #home .hnext{top:auto;bottom:4px;translate:none;width:34px;height:34px;font-size:1.2rem}
 }
+.hgrid em{transform-origin:top left;transition:translate .35s,scale .35s;pointer-events:none}
+.hgrid article{container-type:inline-size}
+.hgrid article:has(.pic:hover) em,.hgrid article:has(.pic:active) em{translate:calc(5px - 30cqw) calc(5px - 30cqw);scale:1.4;z-index:60}
+@media(prefers-reduced-motion:reduce){.hgrid em{transition:none}}
+html body #tabs button{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:16px;min-height:44px}
+#tabs button i{font-style:normal;font-size:1.25rem;line-height:1;flex:none}
+@media(min-width:761px){html body #tabs button{width:186px}html body #tabs button.sub{width:164px;min-height:36px;border-radius:13px}}
+html body #tabs button.on,:root[data-theme="light"] body #tabs button.on{background:linear-gradient(135deg,#514aa8,#0f6670)!important;border-color:#2dd4bf!important;color:#fff!important;box-shadow:0 0 14px #2dd4bf66!important}
+html body #grid button.add,html body #grid button.brand,html body #grid .step button,html body .ptop button{border-radius:14px}
+html body #grid article{border-radius:20px}
 </style>
 </head>
 <body>
@@ -601,7 +611,7 @@ function saleText(end){
 setInterval(()=>{for(const x of document.querySelectorAll('.sale')){const t=saleText(+x.dataset.end);if(x.textContent!==t)x.textContent=t;x.hidden=!t}},1000);
 function price(p){const w=el('span');w.append(el('strong',money(p[2])));if(p[4]>p[2]){w.append(el('s',p[4]+' грн','was'));const end=saleEnd(p[6]),t=saleText(end);if(t){const x=el('small',t,'sale');x.dataset.end=end;w.append(x)}}return w}
 function shop(){
- const link=(c,sub)=>{const k=btn(c,()=>{cat=cat===c?'Усі':c;shop()},'alt'+(sub?' sub':'')+(c===cat?' on':''));k.dataset.k=c;const h=['Усі',...Object.entries(TREE).flatMap(([s,l])=>[s,...l]),...BRANDS].indexOf(c);k.style.setProperty('--c',['#7c4dff','#1e88ff','#e6458b','#e8781a','#17a05a','#0aa5b5','#a93fe0','#e0343c'][h%8]);if(!BRANDS.includes(c)){k.style.setProperty('font-family','Nunito,sans-serif','important');k.style.fontWeight=700}return k};
+ const link=(c,sub)=>{const k=btn(c,()=>{cat=cat===c?'Усі':c;shop()},'alt'+(sub?' sub':'')+(c===cat?' on':''));k.dataset.k=c;const h=['Усі',...Object.entries(TREE).flatMap(([s,l])=>[s,...l]),...BRANDS].indexOf(c);k.style.setProperty('--c',['#7c4dff','#1e88ff','#e6458b','#e8781a','#17a05a','#0aa5b5','#a93fe0','#e0343c'][h%8]);if(!BRANDS.includes(c)){k.style.setProperty('font-family','Nunito,sans-serif','important');k.style.fontWeight=700}const ic={'Електроніка':'🎧','Краса та догляд':'💄','Для дому':'🏠','Спорт і туризм':'⛺','Дитячі товари':'🧸','Іграшки та хобі':'🎲','Для тварин':'🐾','Авто':'🚗','Без категорії':'📦'}[c];if(ic){const x=el('i',ic);x.setAttribute('aria-hidden','true');k.prepend(x)}return k};
  $('tabs').replaceChildren(...Object.entries(TREE).flatMap(([s,list])=>[link(s),...(cat===s||list.includes(cat)?list.map(x=>link(x,true)):[])]),el('h3','Бренди'),...BRANDS.map(b=>link(b,true)));
  const q=$('q').value.trim().toLowerCase();
  const fits=(p,i)=>{
