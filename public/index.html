@@ -261,6 +261,8 @@ footer .pm{display:flex;align-items:center;gap:8px}
 .plogo.plata img{height:22px}.plogo.visa img{height:15px}
 .plogo .lg-l,:root[data-theme="light"] .plogo .lg-d{display:none}:root[data-theme="light"] .plogo .lg-l{display:block}
 .plogos{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:8px 0 12px}
+dialog .ways button.mono{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:3px}
+dialog .ways button.mono small{opacity:.75}
 .ways .plogo{display:flex;justify-content:center;height:24px;margin:0 auto 4px}
 .ways button .plogos{justify-content:center;gap:8px;margin:0 0 4px;height:24px}
 .payinfo .plogos{justify-content:center;margin:0 0 6px}
@@ -833,6 +835,7 @@ function checkout(lines,sum){
  for(const t of ['Оплата monobank','Частинами monobank','Оплата на рахунок','Оплата при отриманні']){
   const b=btn(t,()=>{pay=t;payInfo(t);[...pays.children].forEach(x=>x.classList.toggle('on',x===b))},'alt');pays.append(b)}
  ['<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>','<path d="M3 11l9-8 9 8M5 10v11h14V10M10 21v-6h4v6"/>','<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M5 12h.01M19 12h.01"/>'].forEach((d,k)=>pays.children[k+1].insertAdjacentHTML('afterbegin','<svg class="pi" viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>'));
+ pays.children[0].classList.add('mono');
  pays.children[0].replaceChildren(logo('plata'),el('span','Оплата monobank'),el('small','Картка, Apple Pay, Google Pay'));
  const ok=btn('Підтвердити замовлення',()=>{
   if(!/^\+380\d{9}$/.test(inputs[2].value.replace(/[\s()-]/g,''))){err.textContent='Введіть телефон у форматі +380XXXXXXXXX.';return}
