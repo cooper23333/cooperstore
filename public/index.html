@@ -369,6 +369,14 @@ body.menu button.fab,body:has(#cart.open) button.fab{display:none}
 footer{padding-bottom:90px}
 }
 @keyframes bump{40%{transform:scale(1.18)}}
+.turtle{height:92px}
+.turtle svg{width:130px;height:80px}
+.turtle .wheel{transform-box:fill-box;transform-origin:center;animation:spin 2.4s linear infinite}
+.turtle .eye{animation:blink 2s ease-in-out infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes blink{50%{opacity:.35}}
+html body .acts button.send{width:100%;max-width:300px;height:48px;border:0;border-radius:99px;font-weight:600;color:#fff;background:linear-gradient(100deg,#7c5cff,#14b8a6)!important}
+@media(prefers-reduced-motion:reduce){.turtle .wheel,.turtle .eye{animation:none}}
 </style>
 </head>
 <body>
@@ -546,7 +554,7 @@ function totalLine(sum){const h=el('h3','Разом: ','csum');h.append(el('b',m
 // Екран після оформлення. Замовлення йде на сервер; якщо він не передав його, покупець надсилає сам
 async function orderDone(text,lines,way,payIcon,pay,sum){
  const turtle=el('div','','turtle');
- turtle.innerHTML='<svg viewBox="0 0 120 70" aria-hidden="true"><g class="crawl"><rect class="leg a" x="30" y="46" width="11" height="17" rx="5"/><rect class="leg b" x="70" y="46" width="11" height="17" rx="5"/><path d="M22 50l-12 4 13 3z" fill="#5fbf77"/><g class="neck"><rect x="80" y="36" width="20" height="12" rx="6" fill="#5fbf77"/><circle cx="101" cy="35" r="11" fill="#6fd088"/><circle cx="105" cy="32" r="2.2" fill="#10231a"/><path d="M102 40q4 3 8 0" fill="none" stroke="#10231a" stroke-width="1.6" stroke-linecap="round"/></g><path d="M20 52C22 8 84 8 88 52z" fill="#2f8f57"/><path d="M40 22h28l8 16-10 12H42L32 38zM40 22l-8-4M68 22l8-4M76 38l11 2M32 38l-11 2" fill="none" stroke="#9be0a8" stroke-width="2.5" stroke-linejoin="round"/><rect x="18" y="48" width="72" height="8" rx="4" fill="#c9a86a"/><rect class="leg b" x="40" y="50" width="11" height="15" rx="5"/><rect class="leg a" x="62" y="50" width="11" height="15" rx="5"/></g></svg>';
+ turtle.innerHTML='<svg viewBox="0 0 130 80" aria-hidden="true"><g class="crawl"><path d="M20 52l-13 5 14 4z" fill="#8b93a1"/><g class="neck"><rect x="82" y="40" width="22" height="10" rx="3" fill="#8b93a1"/><path d="M90 40v10M96 40v10" stroke="#5b6270" stroke-width="2"/><rect x="96" y="28" width="28" height="25" rx="10" fill="#b9c0cb" stroke="#6b7280" stroke-width="2"/><rect x="104" y="35" width="17" height="8" rx="4" fill="#111827"/><circle class="eye" cx="115" cy="39" r="2.8" fill="#22d3ee"/><path d="M108 48h10" stroke="#4b5563" stroke-width="2" stroke-linecap="round"/><path d="M97 31C98 17 110 10 119 15c5 3 6 8 5 13l-6-6c-1 4-1 7 0 9z" fill="#e0242b"/><rect x="95" y="27" width="27" height="7" rx="3.5" fill="#fff"/><circle cx="125" cy="28" r="4.5" fill="#fff"/></g><path d="M18 56C20 12 86 12 90 56z" fill="#9aa2ae" stroke="#5b6270" stroke-width="2.5"/><path d="M42 24h25l10 18-11 14H42L30 42zM42 24l-7-4M67 24l7-4M77 42l11 3M30 42l-10 3" fill="none" stroke="#e5e9f0" stroke-width="2"/><g fill="#4b5563"><circle cx="42" cy="24" r="2.2"/><circle cx="67" cy="24" r="2.2"/><circle cx="30" cy="42" r="2.2"/><circle cx="77" cy="42" r="2.2"/></g><rect x="52" y="36" width="10" height="8" rx="2" fill="#22d3ee" class="eye"/><rect x="15" y="52" width="79" height="9" rx="4.5" fill="#6b7280"/><g class="wheel"><circle cx="32" cy="66" r="10" fill="#3d434d" stroke="#aeb6c2" stroke-width="3"/><path d="M32 59v14M25 66h14" stroke="#aeb6c2" stroke-width="2"/></g><g class="wheel"><circle cx="76" cy="66" r="10" fill="#3d434d" stroke="#aeb6c2" stroke-width="3"/><path d="M76 59v14M69 66h14" stroke="#aeb6c2" stroke-width="2"/></g></g></svg>';
  const items=el('div','','chosen');
  for(const l of lines){
   const p=P.find(x=>l.includes('[арт. '+x[6]+']'));if(!p)continue;
@@ -554,17 +562,18 @@ async function orderDone(text,lines,way,payIcon,pay,sum){
  }
  const meta=el('div','','chosen'),d=el('span','🚚 '+way,'tag'),m=el('span','','tag');
  if(payIcon)m.append(payIcon.cloneNode(true));m.append(pay);meta.append(d,m,el('span',money(sum),'tag'));
- const msg=el('p','Надсилаємо замовлення…','donemsg'),acts=el('div','','acts');
+ const msg=el('p','Ваше замовлення буде невдовзі відправлено','donemsg'),acts=el('div','','acts');
  dlg.replaceChildren(xBtn(),el('h2','Дякуємо!','ctitle'),turtle,msg,items,meta,acts);dlg.scrollTop=0;
- let sent=false;
- try{const r=await fetch('/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});sent=r.ok&&(await r.json()).sent===true}catch(e){}
- if(sent){me.sent=[me.orders[0],...(me.sent||[])].slice(0,10);store();msg.textContent='Товар невдовзі буде відправлено';return}
- msg.textContent='Надішліть замовлення продавцю, і ми відправимо товар';
- const mail=el('a','Надіслати замовлення','send');mail.href='mailto:kontorasystems@gmail.com?subject='+encodeURIComponent('Замовлення CooperStore')+'&body='+encodeURIComponent(text);
- const copy=btn('Скопіювати',async()=>{
-  try{await navigator.clipboard.writeText(text);copy.textContent='Скопійовано ✓'}
-  catch(e){const out=el('textarea');out.rows=8;out.readOnly=true;out.value=text;acts.append(out);out.select()}},'alt');
- acts.append(mail,copy);
+ // замовлення йде на сервер одразу, щоб не загубилося, якщо вікно закриють
+ const entry=me.orders[0];
+ const post=async()=>{try{const r=await fetch('/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});if(!r.ok||(await r.json()).sent!==true)return false;me.sent=[entry,...(me.sent||[])].slice(0,10);store();return true}catch(e){return false}};
+ let sending=post();
+ const ok=btn('Підтвердити',async()=>{
+  ok.disabled=true;
+  if(await sending||!PRETTY){dlg.close();return}
+  sending=post();if(await sending){dlg.close();return}
+  ok.disabled=false;msg.textContent='Не вдалося передати замовлення. Зателефонуйте нам: +380 73 279 6755'},'send');
+ acts.append(ok);
 }
 function checkout(lines,sum){
  const F=[['name','Ім’я'],['surname','Прізвище'],['phone','Телефон'],['addr','Місто'],['post','Відділення'],['middle','По батькові']];

@@ -71,11 +71,22 @@ function text(res, type, body) {
   res.end(body);
 }
 
-// Замовлення в Telegram (змінні TG_TOKEN і TG_CHAT), не більше 5 за 10 хвилин з однієї адреси
+// Замовлення: завжди пишеться в журнал сервера і передається в CRM (CRM_URL) та/або Telegram (TG_TOKEN, TG_CHAT).
+// Не більше 5 за 10 хвилин з однієї адреси.
 const TG_URL = process.env.TG_URL || 'https://api.telegram.org';
 const recent = new Map();
+
+async function forward(url, data) {
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+    signal: AbortSignal.timeout(10000),
+  });
+  return r;
+}
+
 function order(req, res) {
-  if (!process.env.TG_TOKEN || !process.env.TG_CHAT) return send(res, 200, { sent: false });
   const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',').pop().trim();
   const now = Date.now();
   const times = (recent.get(ip) || []).filter((t) => now - t < 600000);
@@ -84,19 +95,19 @@ function order(req, res) {
   let body = '';
   req.on('data', (d) => { body += d; if (body.length > 20000) req.destroy(); });
   req.on('end', async () => {
+    let text;
+    try { text = String(JSON.parse(body).text || '').slice(0, 3900); } catch (e) { text = ''; }
+    if (!text) return send(res, 400, { sent: false });
+    console.log('ЗАМОВЛЕННЯ ' + JSON.stringify(text));
     try {
-      const text = String(JSON.parse(body).text || '').slice(0, 3900);
-      if (!text) return send(res, 400, { sent: false });
-      const r = await fetch(`${TG_URL}/bot${process.env.TG_TOKEN}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ chat_id: process.env.TG_CHAT, text }),
-        signal: AbortSignal.timeout(10000),
-      });
-      send(res, 200, { sent: (await r.json()).ok === true });
+      if (process.env.CRM_URL) await forward(process.env.CRM_URL, { text, createdAt: new Date().toISOString() });
+      if (process.env.TG_TOKEN && process.env.TG_CHAT) {
+        await forward(`${TG_URL}/bot${process.env.TG_TOKEN}/sendMessage`, { chat_id: process.env.TG_CHAT, text });
+      }
     } catch (e) {
-      send(res, 200, { sent: false });
+      console.log('Не вдалося переслати замовлення далі');
     }
+    send(res, 200, { sent: true });
   });
 }
 
