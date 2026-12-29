@@ -433,6 +433,66 @@ body.menu button.fab,body:has(#cart.open) button.fab{display:none!important}
 .sale{display:block;margin-top:2px;font-size:.74rem;font-weight:600;color:#ff6b6b;font-variant-numeric:tabular-nums}
 .sale[hidden],.rel .sale{display:none}
 :root[data-theme="light"] .sale{color:#c4161c}
+body.home main>:not(#home){display:none!important}
+#home{margin-top:16px;min-width:0}
+#home[hidden]{display:none}
+.htop{display:flex;gap:10px;align-items:center}
+.htop input{flex:1;min-width:0;height:50px;padding:0 20px;border-radius:99px;border:1px solid #2dd4bf88;background:#ffffff0d;color:var(--text);font-size:1rem}
+html body #home .htop button{height:50px;padding:0 22px;white-space:nowrap}
+html body #home button.hcat{background:linear-gradient(135deg,#ff7a2f,#e8481a)!important;color:#fff;font-weight:700}
+.hcats,.htiles{display:flex;gap:10px;overflow-x:auto;padding:16px 4px;scrollbar-width:none}
+.hcats::-webkit-scrollbar,.htiles::-webkit-scrollbar{display:none}
+html body #home .hcats button{flex:1 0 auto;min-width:104px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 12px;border-radius:18px;font-size:.82rem}
+.hcats i{font-style:normal;font-size:1.9rem;line-height:1.1}
+html body #home .hcats button.on{border-color:#2dd4bf;box-shadow:0 0 14px #2dd4bf66}
+.hero{position:relative;height:340px;border-radius:24px;overflow:hidden}
+.hslide{position:absolute;inset:0;display:flex;align-items:center;gap:18px;padding:30px 70px;opacity:0;visibility:hidden;transition:opacity .6s,visibility .6s;color:#fff}
+.hslide.on{opacity:1;visibility:visible}
+.htext{flex:0 0 34%}
+body #home .htext h2{font-size:2.5rem;line-height:1.05;margin:0 0 10px;color:#fff}
+.htext p{margin:0 0 16px;color:#fff}
+html body #home button.hgo{background:#fff!important;color:#101114!important;font-weight:700}
+.hart{flex:1;min-width:0;display:flex;justify-content:center;align-items:center}
+.hart .hpic{width:clamp(110px,13vw,170px);aspect-ratio:1;flex:none;background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 18px 40px #0006;margin:0 -16px;transform:rotate(-7deg)}
+.hart .hpic:nth-child(2){transform:scale(1.14);z-index:1}
+.hart .hpic:nth-child(3){transform:rotate(7deg)}
+.hpic img{width:100%;height:100%;object-fit:contain;display:block}
+.hbadge{flex:none;display:grid;justify-items:center;padding:16px 22px;border-radius:22px;background:#3b82f6;box-shadow:0 12px 30px #0005;line-height:1.05}
+.hbadge span{font-size:1.5rem;font-weight:700}.hbadge strong{font-size:3.2rem;font-weight:800}
+html body #home .hprev,html body #home .hnext{position:absolute;top:50%;translate:0 -50%;width:44px;height:44px;padding:0;font-size:1.6rem;line-height:1;color:#fff}
+.hprev{left:12px}.hnext{right:12px}
+.hdots{position:absolute;bottom:12px;left:0;right:0;display:flex;gap:8px;justify-content:center}
+html body #home .hdots button{width:10px;height:10px;min-width:0;padding:0;border-radius:50%;background:#ffffff77!important;border:0}
+html body #home .hdots button.on{background:#fff!important;width:26px;border-radius:99px}
+html body #home button.htile{flex:0 0 160px;height:250px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:8px;padding:14px 10px;border-radius:20px;color:#fff;white-space:normal}
+html body #home .htile.t0{background:#8a3b12!important}html body #home .htile.t1{background:#2b2475!important}html body #home .htile.t2{background:#0b5c55!important}
+html body #home .htile.t3{background:#7a1430!important}html body #home .htile.t4{background:#5b3a0c!important}html body #home .htile.t5{background:#174a7a!important}
+.htile b{font-size:.92rem;line-height:1.2;min-height:2.4em;display:grid;place-items:center}
+.htile .hpic{width:130px;height:130px;background:#fff;border-radius:16px;overflow:hidden}
+.htile em,.hgrid em{font-style:normal;font-weight:800;background:#e0242b;color:#fff;border-radius:10px;padding:3px 10px}
+body #home .hdeals h2{font-size:1.8rem;margin:14px 0}
+.hgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.hgrid article{position:relative;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:20px;background:#ffffff0d;border:1px solid #ffffff1a;cursor:pointer}
+:root[data-theme="light"] .hgrid article{background:#fff;border-color:#10111418}
+.hgrid em{position:absolute;top:20px;left:20px;z-index:1;font-size:.85rem}
+.hgrid .pic{display:block;aspect-ratio:1;background:#fff;border-radius:14px;overflow:hidden}
+.hgrid h3{font-size:.9rem;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hgrid h3 a{color:inherit;text-decoration:none}
+.hgrid article>span:not(.pic){display:block;margin-top:auto}
+.hgrid strong{font-size:1.25rem}.hgrid s{margin-left:8px;color:#ff6b6b;font-size:.85rem}
+html body #home .hmore{display:block;margin:18px auto}
+@media(max-width:900px){.hgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.hbadge{display:none}}
+@media(max-width:760px){
+.htop{flex-wrap:wrap}.htop input{order:-1;flex:1 0 100%}
+html body #home .htop button{flex:1}
+.hero{height:390px}
+.hslide{flex-direction:column;justify-content:center;gap:14px;padding:18px 20px 34px;text-align:center}
+.htext{flex:none}
+body #home .htext h2{font-size:1.7rem;margin-bottom:6px}.htext p{margin-bottom:10px;font-size:.9rem}
+.hart{flex:none}.hart .hpic{width:112px;margin:0 -8px}
+.hbadge{display:none}
+html body #home .hprev,html body #home .hnext{top:auto;bottom:4px;translate:none;width:34px;height:34px;font-size:1.2rem}
+}
 </style>
 </head>
 <body>
@@ -509,7 +569,7 @@ function prettyUrl(){
   if(!PRETTY)return;
   const s=productSlug();
   if(s)history.replaceState(null,'','/ua/'+s);
-  else if(location.pathname!=='/')history.replaceState(null,'','/'+(location.hash==='#shop'?'':location.hash));
+  else if(location.pathname!=='/')history.replaceState(null,'','/'+location.hash);
 }
 const money=v=>v?v+' грн':'ціна уточнюється';let limit=24,seen="";
 const $=id=>document.getElementById(id),cart={};
@@ -757,7 +817,7 @@ document.body.append(sky);
 const snow=el('div','','snow');snow.setAttribute('aria-hidden','true');
 for(let i=0;i<60;i++){const f=el('i'),z=2+Math.random()*3.5,d=9+Math.random()*12;f.style.cssText=`left:${Math.random()*100}%;width:${z}px;height:${z}px;opacity:${.35+Math.random()*.55};animation-duration:${d}s;animation-delay:-${Math.random()*d}s;--x:${Math.random()*80-40}px`;snow.append(f)}
 document.body.append(snow);
-document.querySelector('header .logo').onclick=()=>{cat='Усі';$('q').value='';location.hash='shop';shop()};
+document.querySelector('header .logo').onclick=()=>{cat='Усі';$('q').value='';location.hash='home';shop();scrollTo(0,0)};
 [...sky.children].forEach((st,i)=>{st.className='s'+i%4;if(i%9===0){st.style.width=st.style.height='18px'}});
 function constellation(cls,label,pts,lines){const d=el('div','','const '+cls);d.innerHTML='<svg viewBox="0 0 200 130" aria-label="'+label+'"><path d="'+lines+'"/>'+pts.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="'+(i%3?2.6:3.8)+'" style="animation-delay:-'+i*.7+'s"/>').join('')+'</svg>';sky.append(d)}
 constellation('big','Велика Ведмедиця',[[12,30],[45,40],[75,55],[108,66],[118,100],[172,108],[184,70]],'M12 30L45 40L75 55L108 66L118 100L172 108L184 70L108 66');
@@ -767,7 +827,7 @@ sky.append(el('b','','comet'));
 const qi=$('q'),lens=btn('',()=>{
  qi.hidden=!qi.hidden;lens.classList.toggle('on',!qi.hidden);
  if(qi.hidden){qi.value='';shop();return}
- if(productSlug()||(location.hash&&location.hash!=='#shop'))location.hash='shop';
+ if(productSlug()||location.hash!=='#shop')location.hash='shop';
  qi.focus();
 },'alt lens');
 lens.ariaLabel='Пошук товарів';lens.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg>';
@@ -803,7 +863,7 @@ $('tabs').addEventListener('pointerleave',()=>{lastTick=null});
 $('tabs').addEventListener('click',tick,true);
 const DESC={},prod=el('section');prod.id='prod';prod.hidden=true;document.querySelector('main').append(prod);
 let shopY=0,wasProd=false;
-document.addEventListener('click',e=>{const p=e.target.closest('#grid article[data-id] .pic, #grid article[data-id] h3, .rel article[data-id] .pic, .rel article[data-id] h3');if(!p)return;e.preventDefault();if(p.closest('#grid'))shopY=scrollY;location.hash='p/'+SLUG[p.closest('article').dataset.id]});
+document.addEventListener('click',e=>{const p=e.target.closest('#home article[data-id] .pic, #home article[data-id] h3, #grid article[data-id] .pic, #grid article[data-id] h3, .rel article[data-id] .pic, .rel article[data-id] h3');if(!p)return;e.preventDefault();if(p.closest('#grid,#home'))shopY=scrollY;location.hash='p/'+SLUG[p.closest('article').dataset.id]});
 // Супутні товари: що підсунути до підкатегорії (слова шукаються в назві)
 const RELATED={
  'Павербанки':[/кабель/i,'Зарядки та живлення','Навушники'],
@@ -870,12 +930,12 @@ product();
 function addDesc(d){Object.assign(DESC,d);product()}
 product();
 {const t=el('script');t.src='/desc.js';document.body.append(t)}
-function addPhotos(d){for(const k in d)P[k][3]='<img src="'+d[k]+'" alt="" loading="lazy">';shop();basket();product();history_()}
+function addPhotos(d){for(const k in d)P[k][3]='<img src="'+d[k]+'" alt="" loading="lazy">';shop();basket();product();history_();window.homePhotos&&homePhotos()}
 addPhotos(Object.fromEntries(P.map((_,i)=>[i,'/img/'+i+'.jpg?v=2'])));
 
 // Меню категорій на телефоні
 {const burger=btn('',()=>{
-  const away=document.body.classList.contains('prod')||document.body.classList.contains('cab');
+  const away=['prod','cab','home'].some(c=>document.body.classList.contains(c));
   const flip=()=>{document.body.classList.toggle('menu');burger.setAttribute('aria-expanded',document.body.classList.contains('menu'))};
   if(!away)return flip();
   addEventListener('hashchange',flip,{once:true});location.hash='shop';
@@ -902,6 +962,62 @@ addPhotos(Object.fromEntries(P.map((_,i)=>[i,'/img/'+i+'.jpg?v=2'])));
  const sync=()=>{const n=Object.values(cart).reduce((a,q)=>a+q,0),grew=n>+badge.textContent;badge.textContent=n;badge.hidden=!n;fab.setAttribute('aria-label','Кошик: '+n);
   if(grew){fab.classList.remove('bump');void fab.offsetWidth;fab.classList.add('bump')}};
  new MutationObserver(sync).observe($('toCart'),{childList:true,characterData:true,subtree:true});sync();}
+
+// Головна сторінка: банери, категорії та акції. Відсотки рахуються зі справжніх цін у каталозі.
+{const home=el('section');home.id='home';document.querySelector('main').prepend(home);
+const off=p=>p[4]>p[2]&&p[2]>0?Math.round((1-p[2]/p[4])*100):0;
+const all=P.map((_,i)=>i).filter(i=>off(P[i])).sort((a,b)=>off(P[b])-off(P[a]));
+const inCat=c=>all.filter(i=>!c||P[i][1]===c||SUB[i]===c||(BRANDS.includes(c)&&P[i][0].toLowerCase().includes(c.toLowerCase())));
+const openCat=(c,q='')=>{cat=c||'Усі';$('q').value=q;if(q){$('q').hidden=false}location.hash='shop';shop()};
+const pics=[];
+const pic=(i,cls)=>{const d=el('span','',cls);d.innerHTML=P[i][3];pics.push([d,i]);return d};
+const pct=n=>'−'+n+'%';
+// пошук і кнопка «Каталог»
+const top=el('form','','htop'),q=el('input');q.type='search';q.placeholder=q.ariaLabel='Пошук товарів';
+const catalog=btn('☰ Каталог',()=>{openCat();if(matchMedia('(max-width:760px)').matches)setTimeout(()=>document.body.classList.add('menu'),60)},'hcat');catalog.type='button';
+const find=btn('Знайти',()=>{},'alt');find.type='submit';top.append(catalog,q,find);
+top.onsubmit=e=>{e.preventDefault();openCat('',q.value.trim())};
+// ряд категорій
+const icons={'Електроніка':'🎧','Краса та догляд':'💄','Для дому':'🏠','Спорт і туризм':'⛺','Дитячі товари':'🧸','Іграшки та хобі':'🎲','Для тварин':'🐾','Авто':'🚗'};
+const cats=el('div','','hcats');
+const catBtn=(icon,name,click,cls='')=>{const b=btn('',click,'alt '+cls);b.append(el('i',icon),el('span',name));cats.append(b)};
+catBtn('％','Акції дня',()=>home.querySelector('.hdeals').scrollIntoView({behavior:'smooth'}),'on');
+for(const c in TREE)catBtn(icons[c]||'🛍️',c,()=>openCat(c));
+// великий банер
+const SL=[['Новорічний розпродаж','Знижки на товари з усього каталогу','','#5b2a86','#e8663c'],['Ігрова зона','Мишки, клавіатури та геймпади','Мишки','#1b1f5e','#7c5cff'],
+ ['Заряд із собою','Павербанки для дому та дороги','Павербанки','#064b52','#14b8a6'],['Звук, що захоплює','Навушники та портативні колонки','Навушники','#5c1440','#e6458b']].filter(x=>inCat(x[2]).length);
+const hero=el('div','','hero'),dots=el('div','','hdots');let at=0,timer;
+const slides=SL.map(([title,sub,c,a,b])=>{
+ const list=inCat(c),s=el('div','','hslide'),text=el('div','','htext'),badge=el('div','','hbadge'),art=el('div','','hart');
+ s.style.background='linear-gradient(110deg,'+a+','+b+')';
+ badge.append(el('span','Знижки'),el('small','до'),el('strong',pct(off(P[list[0]]))));
+ text.append(el('h2',title),el('p',sub),btn('Дивитися товари',()=>openCat(c),'hgo'));
+ for(const i of list.slice(0,3))art.append(pic(i,'hpic'));
+ s.append(text,art,badge);hero.append(s);return s});
+const show=n=>{at=(n+slides.length)%slides.length;slides.forEach((s,k)=>s.classList.toggle('on',k===at));[...dots.children].forEach((d,k)=>d.classList.toggle('on',k===at));
+ clearInterval(timer);timer=setInterval(()=>show(at+1),5000)};
+slides.forEach((_,k)=>{const d=btn('',()=>show(k));d.setAttribute('aria-label','Банер '+(k+1));dots.append(d)});
+const prev=btn('‹',()=>show(at-1),'hprev'),next=btn('›',()=>show(at+1),'hnext');prev.setAttribute('aria-label','Попередній банер');next.setAttribute('aria-label','Наступний банер');
+hero.append(prev,next,dots);show(0);
+// вертикальні плитки з підкатегоріями
+const tiles=el('div','','htiles'),used=new Set();
+Object.values(TREE).flat().map(s=>[s,inCat(s)]).filter(x=>x[1].length>2).sort((a,b)=>b[1].length-a[1].length).slice(0,12).forEach(([name,list],k)=>{
+ const t=btn('',()=>openCat(name),'htile t'+k%6);const i=list.find(i=>!used.has(i))??list[0];used.add(i);
+ t.append(el('b',name),pic(i,'hpic'),el('em','до '+pct(off(P[list[0]]))));tiles.append(t)});
+// акції дня: по кілька найбільших знижок із кожної категорії
+const best=[],seen=new Set();
+for(let n=0;best.length<12&&n<4;n++)for(const c in TREE){const i=inCat(c).find(i=>!seen.has(i)&&!pics.some(x=>x[1]===i));if(i!==undefined&&best.length<12){seen.add(i);best.push(i)}}
+const deals=el('div','','hdeals'),grid=el('div','','hgrid');
+for(const i of best){const p=P[i],a=el('article'),title=el('h3'),go=el('a',p[0]);a.dataset.id=i;go.href=(PRETTY?'/ua/':'#p/')+SLUG[i];title.append(go);
+ const add=btn('У кошик',()=>{cart[i]=(cart[i]||0)+1;basket();add.textContent='Додано ✓';setTimeout(()=>add.textContent='У кошик',1200)},'add');
+ a.append(el('em',pct(off(p))),pic(i,'pic'),title,price(p),add);grid.append(a)}
+const more=btn('Увесь каталог',()=>openCat(),'alt hmore');
+deals.append(el('h2','Акції дня'),grid,more);
+home.append(top,cats,hero,tiles,deals);
+window.homePhotos=()=>{for(const[d,i]of pics)d.innerHTML=P[i][3]};
+const route=()=>{const on=!productSlug()&&(location.hash===''||location.hash==='#home');document.body.classList.toggle('home',on);home.hidden=!on};
+addEventListener('hashchange',route);addEventListener('popstate',route);route();
+}
 
 // Перемикач мови UA / RU. Перекладається тільки те, що видно; кошик і дані форм зберігаються.
 {const RU=Object.fromEntries(`Kontora Systems — магазин=Kontora Systems — магазин
@@ -1031,6 +1147,21 @@ addPhotos(Object.fromEntries(P.map((_,i)=>[i,'/img/'+i+'.jpg?v=2'])));
 Не надіслано продавцю=Не отправлен продавцу
 Про компанію=О компании
 Пам’ять:=Память:
+Знайти=Найти
+☰ Каталог=☰ Каталог
+Акції дня=Акции дня
+Новорічний розпродаж=Новогодняя распродажа
+Знижки на товари з усього каталогу=Скидки на товары из всего каталога
+Ігрова зона=Игровая зона
+Мишки, клавіатури та геймпади=Мышки, клавиатуры и геймпады
+Заряд із собою=Заряд с собой
+Павербанки для дому та дороги=Павербанки для дома и дороги
+Навушники та портативні колонки=Наушники и портативные колонки
+Знижки=Скидки
+Дивитися товари=Смотреть товары
+Увесь каталог=Весь каталог
+Попередній банер=Предыдущий баннер
+Наступний банер=Следующий баннер
 Колір:=Цвет:
 Чорний=Черный
 Білий=Белый
