@@ -383,6 +383,8 @@ html body #toCart{display:inline-flex;align-items:center;justify-content:center;
 #toCart::before{content:'';width:21px;height:21px;flex:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232dd4bf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6'/%3E%3Ccircle cx='10' cy='20.5' r='1.3'/%3E%3Ccircle cx='17' cy='20.5' r='1.3'/%3E%3C/svg%3E") center/contain no-repeat;filter:drop-shadow(0 0 4px #2dd4bf) drop-shadow(0 0 9px #2dd4bf99);animation:cartglow 2.2s ease-in-out infinite}
 @keyframes cartglow{50%{filter:drop-shadow(0 0 2px #2dd4bf) drop-shadow(0 0 3px #2dd4bf55)}}
 @media(prefers-reduced-motion:reduce){#toCart::before{animation:none}}
+html body header button.lang{margin-left:6px}
+@media(max-width:760px){html body header #moon,html body header #toMe,html body header #toCart,html body header button.lens,html body header button.lang{padding-left:10px;padding-right:10px;min-width:42px;margin-left:0;margin-right:0;font-size:.82rem}}
 </style>
 </head>
 <body>
