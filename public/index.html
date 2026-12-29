@@ -377,6 +377,8 @@ footer{padding-bottom:90px}
 @keyframes blink{50%{opacity:.35}}
 html body .acts button.send{width:100%;max-width:300px;height:48px;border:0;border-radius:99px;font-weight:600;color:#fff;background:linear-gradient(100deg,#7c5cff,#14b8a6)!important}
 @media(prefers-reduced-motion:reduce){.turtle .wheel,.turtle .eye{animation:none}}
+html[lang=ru] body #tabs::before{content:'Категории'}
+html body header button.lang{min-width:48px;height:40px;font-weight:700}
 </style>
 </head>
 <body>
@@ -465,7 +467,7 @@ const BRANDS=["Anker", "AJAZZ", "Attack Shark", "AULA", "GameSir", "HTC", "Lenov
 let hue=COLORS[0];
 function price(p){const w=el('span');w.append(el('strong',money(p[2])));if(p[4]>p[2])w.append(el('s',p[4]+' грн','was'));return w}
 function shop(){
- const link=(c,sub)=>{const k=btn(c,()=>{cat=cat===c?'Усі':c;shop()},'alt'+(sub?' sub':'')+(c===cat?' on':'')),h=['Усі',...Object.entries(TREE).flatMap(([s,l])=>[s,...l]),...BRANDS].indexOf(c);k.style.setProperty('--c',['#7c4dff','#1e88ff','#e6458b','#e8781a','#17a05a','#0aa5b5','#a93fe0','#e0343c'][h%8]);const font={'Електроніка':'Inter','Краса та догляд':'Raleway','Для дому':'Nunito','Спорт і туризм':'Exo 2','Дитячі товари':'Jura','Іграшки та хобі':'Geologica','Для тварин':'Tektur','Авто':'Play'}[c];if(font){k.style.setProperty('font-family','"'+font+'",sans-serif','important');k.title='Шрифт: '+font}return k};
+ const link=(c,sub)=>{const k=btn(c,()=>{cat=cat===c?'Усі':c;shop()},'alt'+(sub?' sub':'')+(c===cat?' on':''));k.dataset.k=c;const h=['Усі',...Object.entries(TREE).flatMap(([s,l])=>[s,...l]),...BRANDS].indexOf(c);k.style.setProperty('--c',['#7c4dff','#1e88ff','#e6458b','#e8781a','#17a05a','#0aa5b5','#a93fe0','#e0343c'][h%8]);const font={'Електроніка':'Inter','Краса та догляд':'Raleway','Для дому':'Nunito','Спорт і туризм':'Exo 2','Дитячі товари':'Jura','Іграшки та хобі':'Geologica','Для тварин':'Tektur','Авто':'Play'}[c];if(font){k.style.setProperty('font-family','"'+font+'",sans-serif','important');k.title='Шрифт: '+font}return k};
  $('tabs').replaceChildren(...Object.entries(TREE).flatMap(([s,list])=>[link(s),...(cat===s||list.includes(cat)?list.map(x=>link(x,true)):[])]),el('h3','Бренди'),...BRANDS.map(b=>link(b,true)));
  const q=$('q').value.trim().toLowerCase();
  $('grid').replaceChildren(...P.map((p,i)=>{
@@ -802,7 +804,7 @@ addPhotos(Object.fromEntries(P.map((_,i)=>[i,'/img/'+i+'.jpg'])));
  burger.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
  document.querySelector('header').prepend(burger);document.body.append(shade);shade.onclick=close;
  // Категорія з підкатегоріями розкривається, інший вибір закриває меню
- $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||(TREE[b.textContent]||[]).length)return;close();$('grid').scrollIntoView({block:'start'})});
+ $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||(TREE[b.dataset.k]||[]).length)return;close();$('grid').scrollIntoView({block:'start'})});
  addEventListener('keydown',e=>{if(e.key==='Escape')close()});addEventListener('hashchange',close);
 }
 
@@ -820,6 +822,193 @@ addPhotos(Object.fromEntries(P.map((_,i)=>[i,'/img/'+i+'.jpg'])));
  const sync=()=>{const n=Object.values(cart).reduce((a,q)=>a+q,0),grew=n>+badge.textContent;badge.textContent=n;badge.hidden=!n;fab.setAttribute('aria-label','Кошик: '+n);
   if(grew){fab.classList.remove('bump');void fab.offsetWidth;fab.classList.add('bump')}};
  new MutationObserver(sync).observe($('toCart'),{childList:true,characterData:true,subtree:true});sync();}
+
+// Перемикач мови UA / RU. Перекладається тільки те, що видно; кошик і дані форм зберігаються.
+{const RU=Object.fromEntries(`CooperStore — магазин=CooperStore — магазин
+Кабінет=Кабинет
+Кошик=Корзина
+Пошук товарів=Поиск товаров
+Увімкнути музику=Включить музыку
+Зупинити музику=Остановить музыку
+Увімкнути денний режим=Включить дневной режим
+Увімкнути нічний режим=Включить ночной режим
+Грай без пауз=Играй без пауз
+Мишки, клавіатури, геймпади та ігрові навушники.=Мышки, клавиатуры, геймпады и игровые наушники.
+Звук, що захоплює=Звук, который захватывает
+Бездротові навушники та портативні колонки.=Беспроводные наушники и портативные колонки.
+Заряд завжди з собою=Заряд всегда с собой
+Павербанки та зарядні пристрої для всієї техніки.=Павербанки и зарядные устройства для всей техники.
+Банер=Баннер
+Робот грає на ноутбуці=Робот играет на ноутбуке
+Розділи=Разделы
+Категорії=Категории
+Бренди=Бренды
+Усі=Все
+Електроніка=Электроника
+Павербанки=Павербанки
+Мишки=Мышки
+Геймпади=Геймпады
+Клавіатури=Клавиатуры
+Зарядки та живлення=Зарядки и питание
+Навушники=Наушники
+Килимки та кабелі=Коврики и кабели
+Книги та проєктори=Книги и проекторы
+Мікрофони=Микрофоны
+Рації=Рации
+Ігрові консолі=Игровые консоли
+Чохли та захисне скло=Чехлы и защитное стекло
+Колонки=Колонки
+Трекери=Трекеры
+Карти пам’яті та флешки=Карты памяти и флешки
+Краса та догляд=Красота и уход
+Гоління та стрижка=Бритьё и стрижка
+Обличчя, волосся, масаж=Лицо, волосы, массаж
+Манікюр і педикюр=Маникюр и педикюр
+Для дому=Для дома
+Кухня=Кухня
+Інструменти=Инструменты
+Аромат і сон=Аромат и сон
+Освітлення та лампи=Освещение и лампы
+Напої та подарунки=Напитки и подарки
+Відеодзвінки=Видеозвонки
+Спорт і туризм=Спорт и туризм
+Годинники=Часы
+Рюкзаки та жилети=Рюкзаки и жилеты
+Одяг, взуття, фітнес=Одежда, обувь, фитнес
+Дитячі товари=Детские товары
+Відеоняні=Видеоняни
+Іграшки=Игрушки
+Догляд за малюком=Уход за малышом
+Іграшки та хобі=Игрушки и хобби
+Радіокеровані моделі=Радиоуправляемые модели
+Для тварин=Для животных
+Годування та напування=Кормление и поение
+Іграшки для тварин=Игрушки для животных
+Авто=Авто
+Автоаксесуари=Автоаксессуары
+Без категорії=Без категории
+У кошик=В корзину
+Купити зараз=Купить сейчас
+Кількість=Количество
+Додано ✓=Добавлено ✓
+Назад до магазину=Назад в магазин
+Рекомендовані супутні товари=Рекомендуемые сопутствующие товары
+Опис=Описание
+Завантажуємо опис…=Загружаем описание…
+У файлі з Prom для цього товару немає опису.=Для этого товара пока нет описания.
+ціна уточнюється=цена уточняется
+Закрити=Закрыть
+Кошик порожній. Додайте товар із каталогу.=Корзина пуста. Добавьте товар из каталога.
+Разом:=Итого:
+Оформити замовлення=Оформить заказ
+Оформлення=Оформление
+Ім’я=Имя
+Прізвище=Фамилия
+По батькові=Отчество
+Телефон=Телефон
+Місто=Город
+Відділення=Отделение
+Відділення пошти=Отделение почты
+Служба доставки=Служба доставки
+🚚 Нова пошта=🚚 Новая почта
+Нова пошта=Новая почта
+Спосіб оплати=Способ оплаты
+Оплата картою=Оплата картой
+Оплата на рахунок=Оплата на счёт
+Оплата при отриманні=Оплата при получении
+Частинами monobank=Частями monobank
+Оплата частинами monobank=Оплата частями monobank
+Підтвердити замовлення=Подтвердить заказ
+Введіть телефон у форматі +380XXXXXXXXX.=Введите телефон в формате +380XXXXXXXXX.
+Заповніть усі поля та оберіть доставку й оплату.=Заполните все поля и выберите доставку и оплату.
+Отримувач: ФОП Купровський Роман Іванович=Получатель: ФОП Купровський Роман Іванович
+Банк: АТ «Універсал Банк»=Банк: АТ «Універсал Банк»
+(Призначення платежу: сплата за товар)=(Назначение платежа: сплата за товар)
+Список недоступний, впишіть вручну.=Список недоступен, впишите вручную.
+Нічого не знайдено.=Ничего не найдено.
+Дякуємо!=Спасибо!
+Ваше замовлення буде невдовзі відправлено=Ваш заказ скоро будет отправлен
+Підтвердити=Подтвердить
+Не вдалося передати замовлення. Зателефонуйте нам: +380 73 279 6755=Не удалось передать заказ. Позвоните нам: +380 73 279 6755
+Особистий кабінет=Личный кабинет
+Реєстрація та вхід=Регистрация и вход
+Незабаром. Поки кабінет працює без реєстрації.=Скоро. Пока кабинет работает без регистрации.
+Отримати SMS-код=Получить SMS-код
+або=или
+Увійти через Google=Войти через Google
+Надсилання SMS ще не підключено. Дані нікуди не надсилаються.=Отправка SMS ещё не подключена. Данные никуда не отправляются.
+Вхід через Google ще не підключено. Дані нікуди не надсилаються.=Вход через Google ещё не подключён. Данные никуда не отправляются.
+Дані зберігаються лише в цьому браузері.=Данные хранятся только в этом браузере.
+Мої налаштування=Мои настройки
+Зберегти дані=Сохранить данные
+Збережено=Сохранено
+Браузер не дозволяє зберегти дані=Браузер не позволяет сохранить данные
+Мої замовлення=Мои заказы
+Замовлень ще немає. Ваші замовлення з’являться тут після оформлення в кошику.=Заказов пока нет. Они появятся здесь после оформления в корзине.
+Прийнято=Принят
+В дорозі=В пути
+Виконано=Выполнен
+Не надіслано продавцю=Не отправлен продавцу
+Про компанію=О компании
+Інтернет-магазин «CooperStore»=Интернет-магазин «CooperStore»
+Графік роботи=График работы
+Пн–Нд: 9:00–18:00=Пн–Вс: 9:00–18:00
+Відправка щодня до 17:00=Отправка ежедневно до 17:00
+Методи оплати=Способы оплаты`.split('\n').map(l=>{const k=l.indexOf('=');return [l.slice(0,k),l.slice(k+1)]}));
+// Фрази, всередині яких є сума, номер чи назва
+const PART=[
+ ['Ви оплачуєте товар під час отримання у відділенні Нової пошти. Сума:','Вы оплачиваете товар при получении в отделении Новой почты. Сумма:'],
+ ['Оплата частинами від monobank. Продавець зв’яжеться з вами та оформить її після підтвердження замовлення. Сума:','Оплата частями от monobank. Продавец свяжется с вами и оформит её после подтверждения заказа. Сумма:'],
+ ['Онлайн-оплата ще не підключена. Продавець надішле посилання на оплату (','Онлайн-оплата ещё не подключена. Продавец отправит ссылку на оплату ('],
+ [') після оформлення.',') после оформления.'],['Сума до сплати:','Сумма к оплате:'],['Перейти до оплати:','Перейти к оплате:'],
+ ['Відділення або поштомат:','Отделение или почтомат:'],['Показати ще (','Показать ещё ('],['ІПН/ЄДРПОУ:','ИНН/ЕГРПОУ:'],
+ ['Нова пошта','Новая почта'],['Оплата картою','Оплата картой'],['Оплата на рахунок','Оплата на счёт'],['Колір:','Цвет:']];
+const NAME=new Map(P.map(p=>[p[0],p[5]||p[0]]));
+function tr(v){
+ const s=v.trim();if(!s||!/[А-Яа-яІіЇїЄєҐґ]/.test(s))return v;
+ let out=RU[s]??NAME.get(s);
+ if(out===undefined){
+  let m;
+  if(m=s.match(/^Кошик: (\d+)$/))out='Корзина: '+m[1];
+  else if(m=s.match(/^Додано (\d+) ✓$/))out='Добавлено '+m[1]+' ✓';
+  else if((m=s.match(/^(.*?)( \[арт\. .*)$/s))&&NAME.has(m[1]))out=NAME.get(m[1])+m[2];
+  else if((m=s.match(/^(.*?)( × \d+)$/))&&NAME.has(m[1]))out=NAME.get(m[1])+m[2];
+  else if((m=s.match(/^(.*) — CooperStore$/))&&NAME.has(m[1]))out=NAME.get(m[1])+' — CooperStore';
+  else{out=s;for(const [a,b] of PART)out=out.split(a).join(b)}
+ }
+ return v.replace(s,()=>out);
+}
+let lang='uk';try{lang=localStorage.getItem('lang')||'uk'}catch(e){}
+const done=new Map(),ATTR=['placeholder','aria-label','title'];
+function put(node,key,get,set){
+ const cur=get();if(cur==null)return;let m=done.get(node);if(!m)done.set(node,m={});
+ if(m[key]&&cur===m[key].ru)return;
+ const ru=tr(cur);if(ru===cur){delete m[key];return}
+ m[key]={ua:cur,ru,get,set};set(ru);
+}
+function walk(n){
+ if(n.nodeType===3){if(!n.parentElement?.closest('script,style,textarea'))put(n,'t',()=>n.nodeValue,v=>n.nodeValue=v);return}
+ if(n.nodeType!==1||n.matches('script,style'))return;
+ for(const a of ATTR)if(n.hasAttribute(a))put(n,a,()=>n.getAttribute(a),v=>n.setAttribute(a,v));
+ for(const c of n.childNodes)walk(c);
+}
+const watch=new MutationObserver(list=>{for(const r of list){if(r.type==='childList')r.addedNodes.forEach(walk);else walk(r.target)}});
+const toggle=btn('',()=>apply(lang==='ru'?'uk':'ru'),'alt lang');
+function apply(next){
+ lang=next;try{localStorage.setItem('lang',lang)}catch(e){}
+ document.documentElement.lang=lang;toggle.textContent=lang==='ru'?'UA':'RU';
+ toggle.setAttribute('aria-label',lang==='ru'?'Українською':'На русском');
+ watch.disconnect();
+ if(lang==='ru'){
+  walk(document.body);walk(document.querySelector('title'));
+  watch.observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTR});
+ }else{
+  for(const m of done.values())for(const k in m)if(m[k].get()===m[k].ru)m[k].set(m[k].ua);
+  done.clear();
+ }
+}
+$('toCart').parentElement.append(toggle);
+apply(lang);}
 </script>
 </body>
 </html>
