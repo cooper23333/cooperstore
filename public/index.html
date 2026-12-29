@@ -564,9 +564,9 @@ addEventListener('popstate',()=>{product();if(!prod.hidden)scrollTo(0,0)});
 product();
 function addDesc(d){Object.assign(DESC,d);product()}
 product();
-{const t=el('script');t.src='desc.js';document.body.append(t)}
+{const t=el('script');t.src='/desc.js';document.body.append(t)}
 function addPhotos(d){for(const k in d)P[k][3]='<img src="'+d[k]+'" alt="" loading="lazy">';shop();basket();product()}
-for(let n=1;n<=6;n++){const t=el('script');t.src='photos'+n+'.js';t.async=false;document.body.append(t)}
+for(let n=1;n<=6;n++){const t=el('script');t.src='/photos'+n+'.js';t.async=false;document.body.append(t)}
 </script>
 </body>
 </html>
