@@ -378,7 +378,7 @@ async function applyAll(payload, done) {
     const r = await api('prices', payload);
     undo = payload.restore ? null : r.before;
     await loadGoods();
-    $('allmsg').textContent = done + ' ' + r.count + ' товарів ✓';
+    $('allmsg').textContent = done + ' (товарів: ' + r.count + ') ✓';
   } catch (e) { $('allmsg').textContent = e.message; await loadGoods(); }
   $('allundo').hidden = !undo;
   $('allgo').disabled = $('allundo').disabled = false;
@@ -389,12 +389,12 @@ $('allgo').onclick = () => {
   dlg.replaceChildren(
     el('h2', 'Підняти ціни на ' + percent + '%?'),
     el('p', 'Товарів: ' + skus.length + '. Зміняться і нова, і стара ціна.'),
-    btn('OK', () => { dlg.close(); applyAll({ percent, skus }, 'Піднято ціни на'); }, 'ok'), ' ',
+    btn('OK', () => { dlg.close(); applyAll({ percent, skus }, 'Ціни піднято'); }, 'ok'), ' ',
     btn('Скасувати', () => dlg.close(), 'alt'),
   );
   dlg.showModal();
 };
-$('allundo').onclick = () => applyAll({ restore: undo }, 'Повернуто ціни на');
+$('allundo').onclick = () => applyAll({ restore: undo }, 'Ціни повернуто');
 tab('orders');
 
 $('login').onsubmit = async (e) => {
