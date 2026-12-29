@@ -935,8 +935,21 @@ if(!me.gift&&!(me.orders||[]).length){
  g.setAttribute('aria-label','Подарунок: натисніть, щоб відкрити');
  g.innerHTML='<svg viewBox="0 0 64 68" aria-hidden="true"><rect x="8" y="30" width="48" height="36" rx="5" fill="#e0242b"/><rect x="27" y="30" width="10" height="36" fill="#ffd76a"/><g class="lid"><rect x="4" y="20" width="56" height="13" rx="4" fill="#f0353c"/><rect x="27" y="20" width="10" height="13" fill="#ffd76a"/><path d="M32 20C24 4 10 9 17 17c3 3 9 3 15 3zm0 0C40 4 54 9 47 17c-3 3-9 3-15 3z" fill="none" stroke="#ffd76a" stroke-width="5" stroke-linejoin="round"/></g></svg>';
  g.style.left=(6+Math.random()*50)+'%';
- setTimeout(()=>document.body.append(g),3000);
+ let ctx=null,dropped=false;
+ const drop=()=>{if(dropped)return;dropped=true;document.body.append(g);
+  // 90% анімації giftfall — мить, коли коробка торкається низу
+  setTimeout(()=>{if(g.isConnected&&!g.disabled&&ctx&&ctx.state==='running')thud(ctx)},matchMedia('(prefers-reduced-motion:reduce)').matches?0:5400)};
+ const unlock=()=>{removeEventListener('click',unlock,true);removeEventListener('keydown',unlock,true);const C=window.AudioContext||window.webkitAudioContext;if(C){ctx=new C();ctx.resume()}setTimeout(drop,1200)};
+ addEventListener('click',unlock,true);addEventListener('keydown',unlock,true);
+ setTimeout(drop,10000);
 }
+// Звук падіння: глухий «бух», шурхіт картону, відскок і тихий дзвіночок
+function thud(c){const t=c.currentTime+.02;
+ const tone=(f,to,at,len,vol,type)=>{const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f,at);o.frequency.exponentialRampToValueAtTime(to,at+len);g.gain.setValueAtTime(vol,at);g.gain.exponentialRampToValueAtTime(.001,at+len);o.connect(g);g.connect(c.destination);o.start(at);o.stop(at+len)};
+ const hit=(at,vol)=>{tone(170,45,at,.28,vol,'sine');tone(320,90,at,.12,vol*.5,'triangle');
+  const n=c.createBufferSource(),b=c.createBuffer(1,c.sampleRate*.12|0,c.sampleRate),d=b.getChannelData(0),lp=c.createBiquadFilter(),g=c.createGain();
+  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**2;n.buffer=b;lp.type='lowpass';lp.frequency.value=900;g.gain.value=vol*.8;n.connect(lp);lp.connect(g);g.connect(c.destination);n.start(at)};
+ hit(t,.55);hit(t+.3,.2);[1319,1760,2093].forEach((f,i)=>tone(f,f,t+.45+i*.09,.6,.05,'sine'))}
 // Мої замовлення списком: дата, фото, назва, сума, статус
 const STAGES=['Прийнято','В дорозі','Виконано'];
 // статуси замовлень, які продавець змінює в адмінпанелі
