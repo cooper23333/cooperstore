@@ -230,8 +230,24 @@ async function campaignList() {
   }));
 }
 
+// Повторна спроба після невдалої оплати: те саме замовлення, а не друге. Знижка й подарунок лишаються.
+async function retryOrder(d, text, list) {
+  const r = d.retry || {}, id = Number(r.id);
+  const o = Number.isInteger(id) && id > 0 && await store.get(id);
+  if (!o || o.token !== str(r.t, 40) || o.status !== 'new' || !list.length) return null;
+  await pay.refresh(o);
+  if (['success', 'processing', 'hold', 'reversed'].includes(o.payStatus)) return null;
+  Object.assign(o, fields(d), { items: list, total: due(list, o.discount), text, invoiceId: '', payUrl: '', payStatus: '', paid: 0, updatedAt: new Date().toISOString() });
+  await store.put(o);
+  return o;
+}
+
 async function addOrder(d, text) {
   const list = items(d.items, false, await prices(), await names());
+  if (d.retry) {
+    const again = await retryOrder(d, text, list);
+    if (again) return again;
+  }
   // подарунок і промокод не складаються: діє більша знижка, і лише тоді код витрачається
   const giftToken = str(d.giftToken, 40), gift = await findGift(giftToken);
   let discount = gift ? gift.percent : 0, promo = '', promoFail = false, giftFail = !!giftToken && !gift;
@@ -252,7 +268,7 @@ async function addOrder(d, text) {
     createdAt: new Date().toISOString(), status: 'new', ...fields(d), items: list, discount, promo, gift: present, total: due(list, discount),
     text, ttn: '', note: promoFail ? 'Промокод ' + code + ' не спрацював' : giftFail ? 'Знижка з коробки не спрацювала' : '', token: crypto.randomBytes(12).toString('hex'),
   });
-  return Object.assign(saved, { promoFail: promoFail || giftFail });
+  return Object.assign(saved, { promoFail: promoFail || giftFail || Number(d.retry && d.retry.discount) > 0 });
 }
 
 // Статуси для кабінету покупця: тільки за власним номером і секретним ключем замовлення
@@ -263,7 +279,7 @@ async function statuses(params) {
     const o = /^\d{1,9}$/.test(id) && await store.get(Number(id));
     if (o && o.token === token) {
       if (pay.PENDING.has(o.payStatus)) await pay.refresh(o);
-      out[id] = { status: o.status, ttn: o.ttn, total: o.total, paid: o.paid || 0, payUrl: o.payStatus === 'created' && o.status !== 'rejected' ? o.payUrl : '' };
+      out[id] = { status: o.status, ttn: o.ttn, total: o.total, paid: o.paid || 0, payStatus: o.payStatus || '', payUrl: o.payStatus === 'created' && o.status !== 'rejected' ? o.payUrl : '' };
     }
   }
   return out;
