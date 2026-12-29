@@ -233,7 +233,8 @@ html body #tabs button.on{background:#f4f5f7;border-color:#f4f5f7;color:#101114;
 @keyframes snowfall{to{transform:translate(var(--x),calc(100vh + 120px)) rotate(var(--r))}}
 .pile{position:fixed;left:0;bottom:0;width:100%;height:90px;z-index:12;pointer-events:none}
 .pile.fall{transform:translateY(110%);transition:transform .8s cubic-bezier(.55,0,1,.6)}
-.floor{display:block;width:100%;height:120px;margin-top:-24px;position:relative;z-index:12;pointer-events:none}
+.floor.melt{opacity:0}
+.floor{transition:opacity 1.1s;display:block;width:100%;height:120px;margin-top:-24px;position:relative;z-index:12;pointer-events:none}
 @media(prefers-reduced-motion:reduce){.snow,.pile,.floor{display:none}}
 html body .ptop button{display:block;width:220px;max-width:100%;padding:11px 18px;font-size:.95rem;margin-top:12px}
 html body .ptop button.buy{background:linear-gradient(160deg,#7c6cf0,#0b6f78)!important;color:#fff;border-color:#ffffff66}
@@ -985,22 +986,29 @@ document.body.append(snow);
   g.lineTo(c.width,B-a.at(-1));g.lineTo(c.width,B);g.fill();
   g.globalAlpha=1;g.fillStyle='#fff';for(let i=2;i<a.length;i+=7)if(a[i]>6)g.fillRect(i*STEP,B-a[i]*((i*37)%10/14)-2,1.5,1.5);
  };
- const atEnd=()=>innerHeight+scrollY>=document.documentElement.scrollHeight-FH;
+ // Щойно видно низ сайту (про компанію, графік, оплата), сніг лягає тільки під текстом, а дійшовши до нього, тане
+ const foot=()=>document.querySelector('footer');
+ const atEnd=()=>{const f=foot();return f?f.getBoundingClientRect().top<innerHeight-40:innerHeight+scrollY>=document.documentElement.scrollHeight-FH};
+ const room=()=>{const f=foot();if(!f)return 105;const text=Math.max(...[...f.children].map(x=>x.getBoundingClientRect().bottom));
+  return Math.max(30,Math.min(105,floor.getBoundingClientRect().bottom-text-10))};
+ let melting=false;
+ const melt=()=>{if(melting||Math.max(...low)<room()-4)return;melting=true;floor.classList.add('melt');
+  setTimeout(()=>{low.fill(0);paintSnow(floor,low);floor.classList.remove('melt');melting=false},1200)};
  const dropSnow=()=>{
   if(falling||Math.max(...h)<3)return;
   falling=true;pile.classList.add('fall');
-  setTimeout(()=>{low=low.map((v,i)=>Math.min(105,v+h[i]));h.fill(0);paintSnow(pile,h);paintSnow(floor,low);pile.classList.remove('fall');falling=false},850);
+  setTimeout(()=>{const top=room();low=low.map((v,i)=>Math.min(top,v+h[i]));h.fill(0);paintSnow(pile,h);paintSnow(floor,low);pile.classList.remove('fall');falling=false;melt()},850);
  };
  setInterval(()=>{
   const now=Date.now(),dt=Math.min((now-last)/1000,1);last=now;
-  if(document.hidden||falling)return;
+  if(document.hidden||falling||melting)return;
   // на самому кінці сторінки сніг лягає одразу вниз
-  const end=atEnd(),a=end?low:h,max=end?105:80;
+  const end=atEnd(),a=end?low:h,max=end?room():80;
   if(end)dropSnow();
   // три маленькі грудочки за крок у випадкових місцях, тому край нерівний
   for(let k=0;k<3;k++){const c=Math.random()*a.length,m=a.length*.0062*dt*(.5+Math.random());
-   for(let i=Math.max(0,c-12|0);i<Math.min(a.length,c+12);i++)a[i]=Math.min(max,a[i]+m*Math.exp(-((i-c)**2)/32)*Math.max(0,1-a[i]/max)*(1+.3*Math.sin(i*.11)+.18*Math.sin(i*.37+2)))}
-  paintSnow(end?floor:pile,a);
+   for(let i=Math.max(0,c-12|0);i<Math.min(a.length,c+12);i++)a[i]=Math.min(max,a[i]+m*Math.exp(-((i-c)**2)/32)*Math.max(.25,1-a[i]/max)*(1+.3*Math.sin(i*.11)+.18*Math.sin(i*.37+2)))}
+  paintSnow(end?floor:pile,a);if(end)melt();
  },250);
  addEventListener('scroll',()=>{
   const down=scrollY-lastY;
