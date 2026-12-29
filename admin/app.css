@@ -133,3 +133,14 @@ button.sortb,button.ttn{padding:2px 0;font-size:inherit}
 .ghead{position:sticky;top:0;z-index:3;background:#262a35;border-top:1px solid #ffffff1f;font-weight:700}
 .ghead>span{display:flex;align-items:center;justify-content:center;padding:4px;text-align:center}
 @media(max-width:1000px){.gwrap{overflow:auto;max-height:75vh}.good{width:max-content;min-width:100%;grid-template-columns:34px 46px 240px 100px 80px 92px 92px 80px 190px}}
+/* товари: проміжки, щоб було видно межі між рядками */
+#goods{display:flex;flex-direction:column;gap:8px;padding-top:8px}
+#goods .good{border:1px solid #ffffff38;border-radius:10px;overflow:hidden;background:#1b1e27;min-height:64px;flex:none}
+#goods .good:nth-child(even){background:#21252f}
+#goods .good:hover{border-color:#2dd4bf;background:#262b37}
+#goods .good>*{border-right-color:#ffffff14}
+.good{grid-template-columns:34px 66px minmax(220px,1fr) 100px 80px 92px 92px 80px 190px}
+.good img{height:56px;width:56px;place-self:center;border-radius:8px}
+.good[hidden]{display:none}
+.ghead{border-radius:10px}
+@media(max-width:1000px){.good{grid-template-columns:34px 66px 240px 100px 80px 92px 92px 80px 190px}}
