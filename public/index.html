@@ -503,6 +503,10 @@ html body #tabs button{display:flex;align-items:center;justify-content:center;ga
 html body #tabs button.on,:root[data-theme="light"] body #tabs button.on{background:linear-gradient(135deg,#514aa8,#0f6670)!important;border-color:#2dd4bf!important;color:#fff!important;box-shadow:0 0 14px #2dd4bf66!important}
 html body #grid button.add,html body #grid button.brand,html body #grid .step button,html body .ptop button{border-radius:14px}
 html body #grid article{border-radius:20px}
+.hrow{position:relative;min-width:0}
+html body #home .hrow button.harr{position:absolute;top:50%;translate:0 -50%;z-index:3;width:44px;height:44px;min-width:0;padding:0;border-radius:50%;font-size:1.7rem;line-height:1;color:#fff;background:#101114e6!important;border:1px solid #2dd4bf!important;box-shadow:0 0 14px #2dd4bf88!important}
+html body #home .hrow button.harr[hidden]{display:none}
+.harr.l{left:-6px}.harr.r{right:-6px}
 </style>
 </head>
 <body>
@@ -988,7 +992,7 @@ const catalog=btn('☰ Каталог',()=>{openCat();if(matchMedia('(max-width:
 const find=btn('Знайти',()=>{},'alt');find.type='submit';top.append(catalog,q,find);
 top.onsubmit=e=>{e.preventDefault();openCat('',q.value.trim())};
 // ряд категорій
-const icons={'Електроніка':'🎧','Краса та догляд':'💄','Для дому':'🏠','Спорт і туризм':'⛺','Дитячі товари':'🧸','Іграшки та хобі':'🎲','Для тварин':'🐾','Авто':'🚗'};
+const icons={'Електроніка':'🎧','Краса та догляд':'💄','Для дому':'🏠','Спорт і туризм':'⛺','Дитячі товари':'🧸','Іграшки та хобі':'🎲','Для тварин':'🐾','Авто':'🚗','Без категорії':'📦'};
 const cats=el('div','','hcats');
 const catBtn=(icon,name,click,cls='')=>{const b=btn('',click,'alt '+cls);b.append(el('i',icon),el('span',name));cats.append(b)};
 catBtn('％','Акції дня',()=>home.querySelector('.hdeals').scrollIntoView({behavior:'smooth'}),'on');
@@ -1023,7 +1027,13 @@ for(const i of best){const p=P[i],a=el('article'),title=el('h3'),go=el('a',p[0])
  a.append(el('em',pct(off(p))),pic(i,'pic'),title,price(p),add);grid.append(a)}
 const more=btn('Увесь каталог',()=>openCat(),'alt hmore');
 deals.append(el('h2','Акції дня'),grid,more);
-home.append(top,cats,hero,tiles,deals);
+// стрілки для рядів, які не вміщаються: мишкою їх інакше не прокрутити
+const arrows=row=>{const box=el('div','','hrow');
+ const go=d=>row.scrollBy({left:d*row.clientWidth*.6,behavior:'smooth'});
+ const l=btn('‹',()=>go(-1),'harr l'),r=btn('›',()=>go(1),'harr r');l.setAttribute('aria-label','Гортати назад');r.setAttribute('aria-label','Гортати далі');
+ const sync=()=>{l.hidden=row.scrollLeft<8;r.hidden=row.scrollLeft+row.clientWidth>row.scrollWidth-8};
+ row.addEventListener('scroll',sync,{passive:true});new ResizeObserver(sync).observe(row);box.append(row,l,r);return box};
+home.append(top,arrows(cats),hero,arrows(tiles),deals);
 window.homePhotos=()=>{for(const[d,i]of pics)d.innerHTML=P[i][3]};
 const route=()=>{const on=!productSlug()&&(location.hash===''||location.hash==='#home');document.body.classList.toggle('home',on);home.hidden=!on};
 addEventListener('hashchange',route);addEventListener('popstate',route);route();
@@ -1172,6 +1182,8 @@ addEventListener('hashchange',route);addEventListener('popstate',route);route();
 Увесь каталог=Весь каталог
 Попередній банер=Предыдущий баннер
 Наступний банер=Следующий баннер
+Гортати назад=Листать назад
+Гортати далі=Листать дальше
 Колір:=Цвет:
 Чорний=Черный
 Білий=Белый
