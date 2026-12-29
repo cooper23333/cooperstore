@@ -37,41 +37,81 @@ function card(title, value, note) {
   return c;
 }
 
+// Статистика за вибраний період (дати за київським часом, «по» включно)
+const addDays = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const short = (d) => d.slice(8) + '.' + d.slice(5, 7);
+const PRESETS = [['Сьогодні', 1], ['7 днів', 7], ['14 днів', 14], ['30 днів', 30], ['Весь час', 0]];
+let period = { days: 14, from: '', to: '' };
+function range() {
+  const today = day(new Date());
+  if (period.days === null) return [period.from <= period.to ? period.from : period.to, period.from <= period.to ? period.to : period.from];
+  if (period.days) return [addDays(today, 1 - period.days), today];
+  const first = [...data.orders.map((o) => day(new Date(o.createdAt))), ...Object.keys(data.visits)].sort()[0];
+  return [first || today, today];
+}
+function stats() {
+  const [from, to] = range();
+  $('from').value = from; $('to').value = to;
+  $('presets').replaceChildren(...PRESETS.map(([n, d]) => btn(n, () => { period = { days: d }; stats(); }, 'glass' + (period.days === d ? ' on' : ''))));
+  const inside = (d) => d >= from && d <= to;
+  const orders = data.orders.map((o) => ({ o, d: day(new Date(o.createdAt)) })).filter((x) => inside(x.d));
+  const sold = orders.filter((x) => data.sold.includes(x.o.status)).map((x) => x.o);
+  const revenue = sold.reduce((s, o) => s + o.total, 0);
+  const clients = new Set(orders.map((x) => x.o.customer.phone.replace(/\D/g, '')).filter(Boolean));
+  const views = Object.entries(data.visits).reduce((s, [d, n]) => s + (inside(d) ? n : 0), 0);
+  $('cards').replaceChildren(
+    card('Замовлення', orders.length, 'в обробці: ' + orders.filter((x) => x.o.status === 'new').length),
+    card('Продажі', sold.length, 'прийняті, в дорозі, виконані'),
+    card('Виручка', money(revenue), 'з продажів'),
+    card('Середній чек', money(sold.length ? Math.round(revenue / sold.length) : 0)),
+    card('Клієнти', clients.size, 'за номерами телефонів'),
+    card('Перегляди сайту', views, 'за вибраний період'),
+  );
+  chart(from, to, orders);
+  const top = new Map();
+  for (const o of sold) for (const x of o.items) { const t = top.get(x.sku) || { name: x.name, qty: 0 }; t.qty += x.qty; top.set(x.sku, t); }
+  const best = [...top.values()].sort((a, b) => b.qty - a.qty).slice(0, 8);
+  $('top').replaceChildren(...(best.length ? best.map((t) => el('li', t.name.slice(0, 70) + ' — ' + t.qty + ' шт.')) : [el('li', 'За цей період продажів немає')]));
+}
+// Стовпчики за днями, поділені на кольори за статусом замовлення
+function chart(from, to, orders) {
+  const all = [];
+  for (let d = from; d <= to && all.length < 1100; d = addDays(d, 1)) all.push(d);
+  const step = Math.ceil(all.length / 31) || 1, bars = [];
+  for (let i = 0; i < all.length; i += step) bars.push(all.slice(i, i + step));
+  const counts = bars.map((b) => Object.keys(NAMES).map((k) => orders.filter((x) => x.o.status === k && x.d >= b[0] && x.d <= b.at(-1)).length));
+  const sums = counts.map((c) => c.reduce((s, n) => s + n, 0)), max = Math.max(1, ...sums);
+  $('ctitle').textContent = 'Замовлення · ' + short(from) + (from === to ? '' : ' – ' + short(to));
+  $('legend').replaceChildren(...Object.entries(NAMES).map(([k, n], j) => {
+    const item = el('span');
+    item.append(el('i', '', 's-' + k), el('span', n + ': ' + counts.reduce((s, c) => s + c[j], 0)));
+    return item;
+  }));
+  $('tip').textContent = 'Наведіть або натисніть на стовпчик, щоб побачити деталі';
+  $('chart').replaceChildren(...bars.map((b, k) => {
+    const col = el('button', '', 'col'), stack = el('span', '', 'stack');
+    col.type = 'button';
+    const label = short(b[0]) + (b.length > 1 ? ' – ' + short(b.at(-1)) : '');
+    const info = label + ': ' + (sums[k] ? Object.values(NAMES).map((n, j) => (counts[k][j] ? n.toLowerCase() + ' ' + counts[k][j] : '')).filter(Boolean).join(', ') : 'замовлень немає');
+    col.title = info; col.setAttribute('aria-label', info);
+    col.onmouseenter = col.onfocus = col.onclick = () => { $('tip').textContent = info; };
+    Object.keys(NAMES).forEach((key, j) => {
+      if (!counts[k][j]) return;
+      const seg = el('i', '', 's-' + key); seg.style.height = (counts[k][j] / max * 100) + '%'; stack.append(seg);
+    });
+    // підписи дат через один і рідше, щоб не злипалися
+    const every = Math.ceil(bars.length / 10);
+    col.append(el('b', sums[k] ? String(sums[k]) : ''), stack, el('small', (bars.length - 1 - k) % every ? '' : short(b[0])));
+    return col;
+  }));
+}
+for (const id of ['from', 'to']) $(id).onchange = () => { if ($('from').value && $('to').value) { period = { days: null, from: $('from').value, to: $('to').value }; stats(); } };
+
 function render() {
   $('warn').hidden = data.storage === 'db';
   $('warn').dataset.on = data.storage === 'db' ? '' : '1';
   $('warn').textContent = 'База даних не підключена: замовлення зберігаються тимчасово і зникнуть після перезапуску сервера. Додайте в Render змінну DATABASE_URL.';
-  const now = new Date(), today = day(now);
-  const days = [...Array(30)].map((_, k) => day(new Date(now - k * 864e5)));
-  const sold = data.orders.filter((o) => data.sold.includes(o.status));
-  const sum = (list) => list.reduce((s, o) => s + o.total, 0);
-  const in30 = (o) => days.includes(day(new Date(o.createdAt)));
-  const isToday = (o) => day(new Date(o.createdAt)) === today;
-  const clients = new Set(data.orders.map((o) => o.customer.phone.replace(/\D/g, '')).filter(Boolean));
-  const visits = (list) => list.reduce((s, d) => s + (data.visits[d] || 0), 0);
-  $('cards').replaceChildren(
-    card('В обробці', data.orders.filter((o) => o.status === 'new').length, 'чекають на вас'),
-    card('Продажі', sold.length, 'за 30 днів: ' + sold.filter(in30).length),
-    card('Виручка', money(sum(sold)), 'за 30 днів: ' + money(sum(sold.filter(in30)))),
-    card('Середній чек', money(sold.length ? Math.round(sum(sold) / sold.length) : 0)),
-    card('Усього замовлень', data.orders.length, 'сьогодні: ' + data.orders.filter(isToday).length),
-    card('Клієнти', clients.size, 'за номерами телефонів'),
-    card('Перегляди сайту', visits(days), 'за 30 днів, сьогодні: ' + visits([today])),
-  );
-  const last = days.slice(0, 14).reverse(), counts = last.map((d) => data.orders.filter((o) => day(new Date(o.createdAt)) === d).length), max = Math.max(1, ...counts);
-  $('chart').replaceChildren(...last.map((d, k) => {
-    const col = el('div'), ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), r = document.createElementNS(ns, 'rect');
-    svg.setAttribute('viewBox', '0 0 10 100'); svg.setAttribute('preserveAspectRatio', 'none');
-    const h = counts[k] / max * 100;
-    r.setAttribute('x', '0'); r.setAttribute('width', '10'); r.setAttribute('y', String(100 - h)); r.setAttribute('height', String(h));
-    svg.append(r);
-    col.append(el('span', String(counts[k])), svg, el('span', d.slice(8) + '.' + d.slice(5, 7)));
-    return col;
-  }));
-  const top = new Map();
-  for (const o of sold) for (const x of o.items) { const t = top.get(x.sku) || { name: x.name, qty: 0 }; t.qty += x.qty; top.set(x.sku, t); }
-  const best = [...top.values()].sort((a, b) => b.qty - a.qty).slice(0, 8);
-  $('top').replaceChildren(...(best.length ? best.map((t) => el('li', t.name.slice(0, 70) + ' — ' + t.qty + ' шт.')) : [el('li', 'Поки немає прийнятих замовлень')]));
+  stats();
   $('filters').replaceChildren(...[['', 'Усі'], ...Object.entries(NAMES)].map(([k, n]) => {
     const count = k ? data.orders.filter((o) => o.status === k).length : data.orders.length;
     return btn(n + ' (' + count + ')', () => { filter = k; render(); }, 'alt' + (filter === k ? ' on' : ''));

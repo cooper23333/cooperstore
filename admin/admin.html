@@ -24,9 +24,15 @@
   <nav id="nav"><button type="button" id="t-orders">Замовлення</button><button type="button" id="t-goods">Товари</button></nav>
   <p id="warn" hidden></p>
   <div id="p-orders">
+  <div id="period">
+    <b>Статистика</b>
+    <span id="presets"></span>
+    <label>з <input type="date" id="from"></label>
+    <label>по <input type="date" id="to"></label>
+  </div>
   <section id="cards"></section>
   <section class="two">
-    <div class="box"><h2>Замовлення за 14 днів</h2><div id="chart"></div></div>
+    <div class="box"><h2 id="ctitle">Замовлення</h2><div id="legend"></div><div id="chart"></div><p id="tip" aria-live="polite"></p></div>
     <div class="box"><h2>Найпопулярніші товари</h2><ol id="top"></ol></div>
   </section>
   <section class="box">
