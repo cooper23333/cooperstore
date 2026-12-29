@@ -31,8 +31,12 @@
   </section>
   <section class="box">
     <h2>Замовлення</h2>
-    <div id="filters"></div>
-    <input id="search" type="search" placeholder="Пошук: номер, телефон, прізвище, артикул">
+    <div id="fbar" hidden>
+      <div id="filters"></div>
+      <input id="search" type="search" placeholder="Пошук: номер, телефон, прізвище, артикул">
+    </div>
+    <div id="cbar" hidden></div>
+    <div id="bulk" hidden></div>
     <div id="orders"></div>
   </section>
   </div>
@@ -44,6 +48,7 @@
   </section>
 </div>
 <dialog id="dlg"></dialog>
+<div id="print"></div>
 <script src="/admin/app.js"></script>
 </body>
 </html>

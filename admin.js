@@ -132,6 +132,13 @@ async function update(d, res) {
   }
   if (d.ttn !== undefined) o.ttn = str(d.ttn, 40);
   if (d.note !== undefined) o.note = str(d.note, 1000);
+  if (d.packed !== undefined) o.packed = d.packed === true;
+  for (const k of ['cost', 'fee']) {
+    if (d[k] === undefined) continue;
+    const n = d[k] === '' || d[k] === null ? null : Math.round(Number(d[k]));
+    if (n !== null && !(n >= 0 && n <= 1e7)) return send(res, 400, { error: 'Сума має бути числом від нуля' });
+    o[k] = n;
+  }
   if (d.edit) {
     Object.assign(o, fields(d.edit));
     o.items = items(d.edit.items, true, await prices());
@@ -150,7 +157,7 @@ async function handle(req, res, url) {
     if (PAGE[p]) {
       res.writeHead(200, {
         'Content-Type': PAGE[p][1] + '; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer',
-        'Content-Security-Policy': "default-src 'self'; frame-ancestors 'none'; form-action 'self'", 'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'", 'X-Content-Type-Options': 'nosniff',
       });
       return res.end(fs.readFileSync(path.join(__dirname, 'admin', PAGE[p][0])));
     }

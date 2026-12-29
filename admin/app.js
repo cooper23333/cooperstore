@@ -85,47 +85,179 @@ async function change(payload) {
   return true;
 }
 
-function list() {
+// Таблиця замовлень
+const COLS = [
+  ['num', '№'], ['goods', 'Товари'], ['client', 'Клієнт · телефон'], ['sum', 'Сума'], ['fee', 'Комісія'], ['profit', 'Прибуток'],
+  ['pay', 'Оплата'], ['status', 'Статус'], ['pack', 'Упак.'], ['ttn', 'ТТН'], ['print', 'Друк'], ['date', 'Дата'],
+];
+const OPTIONAL = ['fee', 'profit', 'pay', 'pack', 'ttn', 'print'];
+const remember = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* без пам'яті */ } };
+const recall = (k) => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch (e) { return []; } };
+const hiddenCols = new Set(recall('adm-cols'));
+const selected = new Set();
+let sort = { key: 'date', down: true };
+const num = (n) => Number(n).toLocaleString('uk-UA');
+const profit = (o) => (o.cost === undefined || o.cost === null ? null : o.total - o.cost - (o.fee || 0));
+
+function shown() {
   const q = $('search').value.trim().toLowerCase();
-  const rows = data.orders.filter((o) => (!filter || o.status === filter)
-    && (!q || [o.id, o.customer.phone, fio(o.customer), o.ttn, ...o.items.map((x) => x.sku + ' ' + x.name)].join(' ').toLowerCase().includes(q)));
-  $('orders').replaceChildren(...(rows.length ? rows.map(orderRow) : [el('p', 'Замовлень немає')]));
+  const value = sort.key === 'sum' ? (o) => o.total : (o) => Date.parse(o.createdAt);
+  return data.orders.filter((o) => (!filter || o.status === filter)
+    && (!q || [o.id, o.customer.phone, fio(o.customer), o.ttn, ...o.items.map((x) => x.sku + ' ' + x.name)].join(' ').toLowerCase().includes(q)))
+    .sort((a, b) => (value(a) - value(b)) * (sort.down ? -1 : 1));
+}
+function check(on, label, fn) {
+  const c = el('input'); c.type = 'checkbox'; c.checked = on; c.setAttribute('aria-label', label); c.onchange = () => fn(c.checked); return c;
+}
+function amount(value, cls) {
+  if (value === null || value === undefined) return el('span', '—', 'dim');
+  const w = el('span', '', 'amount ' + (cls || '')); w.append(el('b', num(value)), el('i', 'грн')); return w;
+}
+
+function list() {
+  const rows = shown();
+  for (const id of [...selected]) if (!data.orders.some((o) => o.id === id)) selected.delete(id);
+  const table = el('table', '', 'tbl ' + [...hiddenCols].map((c) => 'no-' + c).join(' '));
+  const head = el('tr');
+  const all = el('th', '', 'c-check');
+  all.append(check(rows.length > 0 && rows.every((o) => selected.has(o.id)), 'Вибрати всі', (on) => { rows.forEach((o) => (on ? selected.add(o.id) : selected.delete(o.id))); list(); }));
+  head.append(all);
+  for (const [key, title] of COLS) {
+    const th = el('th', '', 'c-' + key);
+    if (key === 'num') {
+      const f = btn('', () => { $('fbar').hidden = !$('fbar').hidden; $('cbar').hidden = true; }, 'ico i-filter' + (filter || $('search').value ? ' on' : ''));
+      f.setAttribute('aria-label', 'Фільтр і пошук');
+      const c = btn('', () => { $('cbar').hidden = !$('cbar').hidden; $('fbar').hidden = true; }, 'ico i-cols');
+      c.setAttribute('aria-label', 'Налаштувати колонки');
+      th.append(el('span', title), f, c);
+    } else if (key === 'date' || key === 'sum') {
+      th.append(btn(title + (sort.key === key ? (sort.down ? ' ↓' : ' ↑') : ''), () => { sort = { key, down: sort.key === key ? !sort.down : true }; list(); }, 'sortb'));
+    } else th.textContent = title;
+    head.append(th);
+  }
+  const thead = el('thead'), tbody = el('tbody');
+  thead.append(head);
+  tbody.append(...rows.map(orderRow));
+  table.append(thead, tbody);
+  const wrap = el('div', '', 'tblwrap'), left = $('orders').firstElementChild?.scrollLeft || 0;
+  wrap.append(table);
+  $('orders').replaceChildren(wrap, ...(rows.length ? [] : [el('p', 'Замовлень немає', 'empty')]));
+  wrap.scrollLeft = left;
+  bulk();
 }
 
 function orderRow(o) {
-  const box = el('article', '', 'order ' + o.status);
-  const a = el('div'); a.append(el('p', '№ ' + o.id), el('small', when(o.createdAt)), el('p'), el('span', NAMES[o.status], 'badge ' + o.status));
-  const b = el('div'), tel = el('a', o.customer.phone); tel.href = 'tel:' + o.customer.phone.replace(/[^\d+]/g, ''); tel.style.color = '#2dd4bf';
-  b.append(el('p', fio(o.customer) || 'Без імені'), tel, el('p', [o.delivery.way, o.delivery.city, o.delivery.post].filter(Boolean).join(', ')), el('small', 'Оплата: ' + (o.pay || '—')));
-  if (o.invoiceId) {
-    const ok = o.payStatus === 'success';
-    const label = ok ? 'Оплачено ' + money(o.paid) + (o.paid < o.total ? ' (менше за суму замовлення)' : '')
-      : { reversed: 'Кошти повернено', failure: 'Оплата не пройшла', expired: 'Рахунок прострочено', processing: 'Оплата обробляється' }[o.payStatus] || 'Не оплачено';
-    const line = el('p'); line.append(el('span', label, 'badge ' + (ok && o.paid >= o.total ? 'done' : 'rejected'))); b.append(line);
-  }
-  if (o.ttn) b.append(el('p', 'ТТН: ' + o.ttn));
-  if (o.note) b.append(el('p', 'Нотатка: ' + o.note));
-  const c = el('div');
-  for (const x of o.items) {
-    const it = el('div', '', 'it');
-    if (x.i !== null) { const im = el('img'); im.src = '/img/' + x.i + '.jpg'; im.alt = ''; im.loading = 'lazy'; it.append(im); }
-    it.append(el('span', x.name.slice(0, 80) + ' · арт. ' + x.sku + ' · ' + x.qty + ' × ' + money(x.price)));
-    c.append(it);
-  }
-  if (!o.items.length) c.append(el('p', o.text || 'Без товарів'));
-  const acts = el('div', '', 'acts'), set = (status, extra) => change({ id: o.id, status, ...extra });
-  if (o.status === 'new') acts.append(btn('✓ Прийняти', () => set('accepted'), 'ok'), btn('✕ Відхилити', () => { if (confirm('Відхилити замовлення № ' + o.id + '?')) set('rejected'); }, 'no'));
-  if (o.status === 'accepted') acts.append(btn('Відправлено (ввести ТТН)', () => { const t = prompt('Номер ТТН Нової пошти', o.ttn); if (t !== null) set('shipped', { ttn: t }); }));
-  if (o.status === 'shipped') acts.append(btn('✓ Виконано', () => set('done'), 'ok'));
-  const sel = el('select'); sel.style.width = 'auto'; sel.setAttribute('aria-label', 'Статус');
-  for (const [k, n] of Object.entries(NAMES)) { const op = el('option', 'Статус: ' + n); op.value = k; op.selected = k === o.status; sel.append(op); }
-  sel.onchange = () => set(sel.value);
-  acts.append(btn('Редагувати', () => edit(o), 'alt'), sel, btn('Видалити', () => { if (confirm('Видалити замовлення № ' + o.id + ' назавжди?')) change({ id: o.id, remove: true }); }, 'alt'));
-  box.append(a, b, c, el('div', money(o.total), 'sum'), acts);
-  return box;
+  const tr = el('tr', '', o.status);
+  const td = (key, ...kids) => { const c = el('td', '', 'c-' + key); c.append(...kids); tr.append(c); return c; };
+  const open = (node) => { node.classList.add('open'); node.tabIndex = 0; node.onclick = () => edit(o); node.onkeydown = (e) => { if (e.key === 'Enter') edit(o); }; return node; };
+  td('check', check(selected.has(o.id), 'Вибрати № ' + o.id, (on) => { if (on) selected.add(o.id); else selected.delete(o.id); list(); }));
+  open(td('num', el('span', '#' + o.id, 'mono'), el('small', o.items.length + ' поз.', 'mono')));
+
+  const first = o.items[0], pic = el('div', '', 'pic');
+  if (first && first.i !== null) { const im = el('img'); im.src = '/img/' + first.i + '.jpg'; im.alt = first.name; im.loading = 'lazy'; pic.append(im); }
+  if (o.items.length > 1) pic.append(el('em', '+' + (o.items.length - 1)));
+  pic.title = o.items.map((x) => x.name + ' × ' + x.qty).join('\n') || o.text || '';
+  open(td('goods', pic));
+
+  const phone = el('a', o.customer.phone || '—', 'mono phone'); if (o.customer.phone) phone.href = 'tel:' + o.customer.phone.replace(/[^\d+]/g, '');
+  td('client', open(el('span', fio(o.customer) || 'після підтвердження', 'name' + (fio(o.customer) ? '' : ' dim'))), phone);
+
+  td('sum', amount(o.total));
+  const money2 = (key, node) => { const b = btn('', () => quick(o, 'Комісія та собівартість', [['cost', 'Собівартість товарів, грн', o.cost], ['fee', 'Комісія, грн', o.fee]], 'number'), 'cell'); b.title = 'Натисніть, щоб вписати'; b.append(node); td(key, b); };
+  money2('fee', amount(o.fee ?? null));
+  const p = profit(o);
+  money2('profit', amount(p, p === null ? '' : p < 0 ? 'minus' : 'plus'));
+
+  const paid = o.payStatus === 'success';
+  const kind = paid ? ['Оплачено', 'green'] : {
+    'Оплата при отриманні': ['Післяплата', 'amber'], 'Оплата картою': ['Карта', 'green'], 'Оплата на рахунок': ['Рахунок', 'blue'], 'Частинами monobank': ['Частинами', 'violet'],
+  }[o.pay] || [o.pay || '—', 'blue'];
+  const pill = el('span', kind[0], 'pill ' + kind[1]);
+  pill.title = o.invoiceId ? (paid ? 'Оплачено ' + money(o.paid) : 'monobank: ще не оплачено') : o.pay;
+  td('pay', pill);
+  if (o.invoiceId && !paid) tr.querySelector('.c-pay').append(el('small', 'не оплачено'));
+
+  const sel = el('select', '', 'pill st-' + o.status); sel.setAttribute('aria-label', 'Статус № ' + o.id);
+  for (const [k, n] of Object.entries(NAMES)) { const op = el('option', n); op.value = k; op.selected = k === o.status; sel.append(op); }
+  sel.onchange = () => change({ id: o.id, status: sel.value });
+  td('status', sel);
+
+  const pack = btn(o.packed ? '✓' : '', () => change({ id: o.id, packed: !o.packed }), 'pack' + (o.packed ? ' on' : ''));
+  pack.setAttribute('aria-label', 'Упаковано'); pack.setAttribute('aria-pressed', String(!!o.packed));
+  td('pack', pack);
+
+  const ttn = btn(o.ttn || '', () => quick(o, 'Номер ТТН', [['ttn', 'ТТН Нової пошти', o.ttn]], 'text'), o.ttn ? 'ttn mono' : 'ico i-doc');
+  ttn.setAttribute('aria-label', 'ТТН ' + (o.ttn || 'додати'));
+  td('ttn', ttn);
+
+  const pr = btn('', () => print([o]), 'ico i-print'); pr.setAttribute('aria-label', 'Друк № ' + o.id);
+  td('print', pr);
+
+  const d = new Date(o.createdAt), today = day(d) === day(new Date());
+  const time = d.toLocaleTimeString('uk-UA', { timeZone: 'Europe/Kyiv', hour: '2-digit', minute: '2-digit' });
+  const date = el('span', time, 'mono'); date.title = when(o.createdAt);
+  td('date', date, ...(today ? [] : [el('small', day(d).slice(8) + '.' + day(d).slice(5, 7), 'mono')]));
+  return tr;
 }
 
+// Маленьке вікно для ТТН, комісії та собівартості
+function quick(o, title, fields, type) {
+  const dlg = $('dlg'), inputs = {}, form = el('form');
+  form.append(el('h2', title + ' · № ' + o.id));
+  for (const [key, label, value] of fields) {
+    const i = el('input'); i.type = type; i.id = 'q-' + key; i.value = value ?? ''; if (type === 'number') { i.min = 0; i.step = 1; }
+    const l = el('label', label); l.htmlFor = i.id; inputs[key] = i; form.append(l, i);
+  }
+  const save = el('button', 'Зберегти'), cancel = btn('Скасувати', () => dlg.close(), 'alt');
+  form.append(el('p'), save, ' ', cancel);
+  form.onsubmit = async (e) => {
+    e.preventDefault(); save.disabled = true;
+    const payload = { id: o.id }; for (const k in inputs) payload[k] = inputs[k].value;
+    if (await change(payload)) dlg.close(); else save.disabled = false;
+  };
+  dlg.replaceChildren(form);
+  dlg.showModal();
+}
+
+// Накладна на пакування
+function print(orders) {
+  $('print').replaceChildren(...orders.map((o) => {
+    const s = el('section'), ul = el('ul');
+    ul.append(...o.items.map((x) => el('li', x.name + ' · арт. ' + x.sku + ' · ' + x.qty + ' × ' + money(x.price))));
+    s.append(el('h2', 'Kontora Systems · замовлення № ' + o.id), el('p', when(o.createdAt)),
+      el('p', fio(o.customer) + ', ' + o.customer.phone), el('p', [o.delivery.way, o.delivery.city, o.delivery.post].filter(Boolean).join(', ')),
+      el('p', 'Оплата: ' + (o.pay || '—')), ...(o.ttn ? [el('p', 'ТТН: ' + o.ttn)] : []), ul, el('p', 'Разом: ' + money(o.total)));
+    return s;
+  }));
+  window.print();
+}
+
+// Дії з вибраними
+function bulk() {
+  const bar = $('bulk');
+  bar.hidden = !selected.size;
+  if (!selected.size) return;
+  const picked = () => data.orders.filter((o) => selected.has(o.id));
+  const sel = el('select'); sel.setAttribute('aria-label', 'Новий статус');
+  for (const [k, n] of [['', 'Змінити статус…'], ...Object.entries(NAMES)]) { const op = el('option', n); op.value = k; sel.append(op); }
+  sel.onchange = async () => {
+    for (const o of picked()) { try { await api('order', { id: o.id, status: sel.value }); } catch (e) { alert(e.message); break; } }
+    selected.clear(); load();
+  };
+  bar.replaceChildren(el('b', 'Вибрано: ' + selected.size), sel, btn('Друк', () => print(picked()), 'alt'), btn('Зняти вибір', () => { selected.clear(); list(); }, 'alt'));
+}
+
+function columns() {
+  $('cbar').replaceChildren(...COLS.filter(([k]) => OPTIONAL.includes(k)).map(([key, title]) => {
+    const l = el('label');
+    l.append(check(!hiddenCols.has(key), title, (on) => { if (on) hiddenCols.delete(key); else hiddenCols.add(key); remember('adm-cols', [...hiddenCols]); list(); }), el('span', title));
+    return l;
+  }));
+}
+columns();
+
 async function edit(o) {
+  const remove = () => { if (confirm('Видалити замовлення № ' + o.id + ' назавжди?')) { $('dlg').close(); change({ id: o.id, remove: true }); } };
   if (!catalog) { try { catalog = await api('catalog'); } catch (e) { alert(e.message); return; } }
   const dlg = $('dlg'), inputs = {};
   const field = (key, label, value, area) => {
@@ -166,7 +298,7 @@ async function edit(o) {
     pair(field('pay', 'Оплата', o.pay), field('ttn', 'ТТН', o.ttn)),
     el('label', 'Товари (кількість, ціна за штуку)'), rows, sku, opts,
     field('note', 'Нотатка (бачите тільки ви)', o.note, true),
-    el('p'), save, ' ', btn('Скасувати', () => dlg.close(), 'alt'),
+    el('p'), save, ' ', btn('Скасувати', () => dlg.close(), 'alt'), ' ', btn('Видалити замовлення', remove, 'no'),
   );
   dlg.showModal();
 }

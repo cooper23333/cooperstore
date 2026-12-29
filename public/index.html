@@ -1071,6 +1071,10 @@ const cats=el('div','','hcats');
 const catBtn=(icon,name,click,cls='')=>{const b=btn('',click,'alt '+cls);b.append(el('i',icon),el('span',name));cats.append(b)};
 catBtn('％','Акції дня',()=>home.querySelector('.hdeals').scrollIntoView({behavior:'smooth'}),'on');
 for(const c in TREE)catBtn(icons[c]||'🛍️',c,()=>openCat(c));
+// той самий звук, що й на вкладках каталогу
+cats.addEventListener('pointerover',e=>{const b=e.target.closest('button');if(b&&b!==lastTick){lastTick=b;tick()}});
+cats.addEventListener('pointerleave',()=>{lastTick=null});
+cats.addEventListener('click',tick,true);
 // великий банер
 const SL=[['Новорічний розпродаж','Знижки на товари з усього каталогу','','#5b2a86','#e8663c'],['Ігрова зона','Мишки, клавіатури та геймпади','Мишки','#1b1f5e','#7c5cff'],
  ['Заряд із собою','Павербанки для дому та дороги','Павербанки','#064b52','#14b8a6'],['Звук, що захоплює','Навушники та портативні колонки','Навушники','#5c1440','#e6458b']].filter(x=>inCat(x[2]).length);

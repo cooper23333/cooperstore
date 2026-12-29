@@ -7,7 +7,7 @@ button.ok{background:#14804a;border-color:#14804a}button.no{background:#9b2430;b
 input,select,textarea{font:inherit;background:#15171e;color:#fff;border:1px solid #ffffff22;border-radius:10px;padding:9px 12px;width:100%;min-width:0}
 #login{max-width:340px;margin:14vh auto;padding:28px;background:#15171e;border-radius:20px;display:grid;gap:12px;text-align:center}
 #lerr{color:#ff7b7b;margin:0}
-#app{max-width:1400px;margin:auto;padding:16px}
+#app{max-width:1600px;margin:auto;padding:16px}
 header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 #warn{background:#5a3b07;border-radius:12px;padding:12px}
 #cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
@@ -22,9 +22,6 @@ h2{font-size:1.05rem;margin:0 0 12px}
 #filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 #filters button.on{background:#f4f5f7;color:#101114}
 #search{margin-bottom:10px}
-.order{border:1px solid #ffffff18;border-radius:14px;padding:12px;margin-bottom:10px;display:grid;grid-template-columns:150px 1.2fr 1.6fr 120px;gap:12px}
-.order.new{border-color:#2dd4bf}
-.order p{margin:0 0 2px}.order small{opacity:.65}
 .badge{display:inline-block;border-radius:99px;padding:2px 10px;font-size:.78rem;font-weight:700;background:#3a3d48}
 .badge.new{background:#0f766e}.badge.accepted{background:#1d4ed8}.badge.shipped{background:#7c3aed}.badge.done{background:#15803d}.badge.rejected{background:#9b2430}
 .it{display:flex;gap:8px;align-items:center;margin-bottom:4px}.it img{width:40px;height:40px;object-fit:contain;background:#fff;border-radius:8px;flex:none}
@@ -35,8 +32,8 @@ dialog::backdrop{background:#000b}
 dialog label{display:block;font-size:.8rem;opacity:.75;margin-top:8px}
 .row{display:grid;grid-template-columns:1fr 70px 100px 40px;gap:6px;align-items:center;margin-bottom:6px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-@media(max-width:860px){.two{grid-template-columns:1fr}.order{grid-template-columns:1fr}.sum{text-align:left}.pair{grid-template-columns:1fr}.row{grid-template-columns:1fr 60px 84px 38px}}
-.two>*,.box,.order>*{min-width:0;overflow-wrap:anywhere}
+@media(max-width:860px){.two{grid-template-columns:1fr}.pair{grid-template-columns:1fr}.row{grid-template-columns:1fr 60px 84px 38px}}
+.two>*,.box{min-width:0;overflow-wrap:anywhere}
 @media(max-width:600px){#chart{gap:2px}#chart div{font-size:.55rem;overflow:hidden}}
 #nav{display:flex;gap:8px;margin-bottom:14px}
 #nav button{background:#1d1f27;border-color:#ffffff22;font-size:1.05rem;padding:11px 24px}
@@ -48,3 +45,61 @@ dialog label{display:block;font-size:.8rem;opacity:.75;margin-top:8px}
 .good p{margin:0}.good small{opacity:.65}.good label{font-size:.75rem;opacity:.8}
 .gacts{display:flex;flex-wrap:wrap;gap:6px}
 @media(max-width:860px){.good{grid-template-columns:72px 1fr 1fr}.good>div:nth-child(2){grid-column:2/-1}.good label{grid-row:2}.good label:nth-of-type(1){grid-column:2}.gacts{grid-column:1/-1}}
+/* таблиця замовлень */
+#fbar{margin-bottom:6px}
+#cbar{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:10px}#cbar label{display:flex;gap:6px;align-items:center;cursor:pointer}
+#bulk{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}#bulk select{width:auto}
+input[type=checkbox]{width:22px;height:22px;accent-color:#2dd4bf;cursor:pointer;flex:none}
+.tblwrap{overflow-x:auto;margin:0 -16px;overflow-wrap:normal}
+.tbl{width:100%;border-collapse:collapse;white-space:nowrap}
+.tbl th{font-size:.76rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#8b8f9a;text-align:center;padding:10px 8px;border-bottom:1px solid #ffffff12}
+.tbl td{padding:7px 8px;border-bottom:1px solid #ffffff0f;text-align:center;vertical-align:middle;height:78px}
+.tbl tbody tr:hover{background:#ffffff07}
+.tbl tr.new td:first-child{box-shadow:inset 3px 0 #2dd4bf}
+.tbl tr.rejected td{opacity:.55}
+.tbl .c-check{padding-left:16px;width:52px}
+.tbl .c-num,.tbl .c-client{text-align:left}
+.tbl th.c-num span{margin-right:10px}
+.tbl .c-client{min-width:190px;white-space:normal}
+.tbl .c-sum,.tbl .c-fee,.tbl .c-profit{text-align:right}
+.tbl .c-date{text-align:right;padding-right:16px}
+.tbl small{display:block;color:#6f737e;font-size:.8rem}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.dim{color:#6f737e}
+.tbl .c-num>span{color:#a7abb5}
+.open{cursor:pointer}.name.open:hover{text-decoration:underline}
+.name{display:block;font-weight:600;font-size:1rem}.phone{display:block;color:#7d818c;text-decoration:none;font-size:.86rem}
+.pic{position:relative;width:62px;height:62px;margin:auto;background:#fff;border-radius:6px}
+.pic img{width:100%;height:100%;object-fit:contain;border-radius:6px}
+.pic em{position:absolute;right:-6px;bottom:-4px;background:#2dd4bf;color:#06201d;border-radius:99px;font:700 .72rem/1 system-ui;padding:4px 6px}
+.amount b{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:1.05rem}
+.amount i{font-style:normal;color:#6f737e;margin-left:9px;font-size:.85rem}
+.c-fee .amount b{font-weight:400;color:#a7abb5}
+.amount.plus b{color:#66c97a}.amount.minus b{color:#ee8a6e}
+button.cell,button.sortb{background:none;border:0;padding:4px 0;font:inherit;color:inherit;border-radius:6px}
+button.sortb{letter-spacing:inherit;text-transform:inherit;font-weight:600}
+.pill{display:inline-block;border-radius:99px;border:1px solid #ffffff14;background:#1f2129;padding:4px 14px;font-size:.9rem;font-weight:500}
+.pill.green{color:#6fce86}.pill.amber{color:#e2ad52}.pill.blue{color:#8e93f5}.pill.violet{color:#c28cf0}
+select.pill{width:auto;cursor:pointer;padding:4px 8px 4px 12px}
+select.st-new{color:#8e93f5}select.st-accepted{color:#62b4f5}select.st-shipped{color:#c28cf0}select.st-done{color:#6fce86}select.st-rejected{color:#ee8a6e}
+select.pill option{color:#eef0f4;background:#1f2129}
+button.pack{width:28px;height:28px;padding:0;border-radius:50%;background:none;border:1px solid #ffffff33;line-height:1}
+button.pack.on{background:#15803d;border-color:#15803d}
+button.ico{width:40px;height:40px;padding:0;background:#1d1f27 center/22px no-repeat;border:1px solid #ffffff18;vertical-align:middle;margin-right:6px}
+button.ico.on{border-color:#2dd4bf}
+td button.ico{margin:0;background-color:transparent;border-style:dashed}
+button.ttn{background:none;border:0;padding:4px;font-weight:400}
+.i-filter{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23c9ccd4%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%205h16l-6.2%207.3V19l-3.6-1.8v-4.9z%27/%3E%3C/svg%3E")!important}
+.i-cols{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23c9ccd4%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%207h9M17%207h3M4%2012h3M11%2012h9M4%2017h11M19%2017h1M15%205v4M9%2010v4M17%2015v4%27/%3E%3C/svg%3E")!important}
+.i-doc{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23c9ccd4%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M7%204h10v16l-2.5-1.5L12%2020l-2.5-1.5L7%2020zM9.5%209h5M9.5%2013h5%27/%3E%3C/svg%3E")!important}
+.i-print{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23c9ccd4%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M7%209V4h10v5M7%2017H4v-7h16v7h-3M7%2014h10v6H7z%27/%3E%3C/svg%3E")!important}
+.empty{text-align:center;opacity:.6}
+.tbl.no-fee .c-fee{display:none}
+.tbl.no-profit .c-profit{display:none}
+.tbl.no-pay .c-pay{display:none}
+.tbl.no-pack .c-pack{display:none}
+.tbl.no-ttn .c-ttn{display:none}
+.tbl.no-print .c-print{display:none}
+#print{display:none}
+@media print{body{background:#fff;color:#000}#app,#dlg{display:none!important}#print{display:block}#print section{break-inside:avoid;border-bottom:1px dashed #999;padding:8px 0}}
+:root{color-scheme:dark}
