@@ -233,7 +233,8 @@ html body #tabs button.on{background:#f4f5f7;border-color:#f4f5f7;color:#101114;
 @keyframes snowfall{to{transform:translate(var(--x),calc(100vh + 120px)) rotate(var(--r))}}
 .pile{position:fixed;left:0;bottom:0;width:100%;height:90px;z-index:12;pointer-events:none}
 .pile.fall{transform:translateY(110%);transition:transform .8s cubic-bezier(.55,0,1,.6)}
-@media(prefers-reduced-motion:reduce){.snow,.pile{display:none}}
+.floor{display:block;width:100%;height:120px;margin-top:-24px;position:relative;z-index:12;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.snow,.pile,.floor{display:none}}
 html body .ptop button{display:block;width:220px;max-width:100%;padding:11px 18px;font-size:.95rem;margin-top:12px}
 html body .ptop button.buy{background:linear-gradient(160deg,#7c6cf0,#0b6f78)!important;color:#fff;border-color:#ffffff66}
 .payinfo{border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:12px}
@@ -576,7 +577,7 @@ html body dialog.sharebox button.sclose{position:absolute;top:10px;right:10px;wi
 <footer>
 <div><h3>Про компанію</h3><p>Інтернет-магазин «Kontora Systems»</p><p>ФОП Купровський Роман Іванович</p><p>ІПН/ЄДРПОУ: 3301503899</p><p>Телефон: <a href="tel:+380732796755" style="color:inherit">+380 73 279 6755</a></p><p>Email: <a href="mailto:kontorasystems@gmail.com" style="color:inherit">kontorasystems@gmail.com</a></p></div>
 <div><h3>Графік роботи</h3><p>Пн–Нд: 9:00–18:00</p><p>Відправка щодня до 17:00</p></div>
-<div><h3>Методи оплати</h3><p>Apple Pay</p><p>Google Pay</p><p class="pm"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Оплата monobank</p><p class="pm"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v11h14V10M10 21v-6h4v6"/></svg>Оплата на рахунок</p><p class="pm"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M5 12h.01M19 12h.01"/></svg>Оплата при отриманні</p><p class="pm"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>Оплата частинами monobank</p></div>
+<div><h3>Методи оплати</h3><p>Apple Pay</p><p>Google Pay</p><p class="pm"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v11h14V10M10 21v-6h4v6"/></svg>Оплата на рахунок</p><p class="pm"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M5 12h.01M19 12h.01"/></svg>Оплата при отриманні</p><p class="pm"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>Оплата частинами monobank</p></div>
 </footer>
 <script>
 const P=[
@@ -846,7 +847,7 @@ function checkout(lines,sum){
   if(inputs.slice(0,5).some(i=>!i.value.trim())||!way||!pay){err.textContent='Заповніть усі поля та оберіть доставку й оплату.';return}
   F.forEach(([k],n)=>{me[k]=inputs[n].value.trim();$(k).value=me[k]});
   me.orders=[new Date().toLocaleDateString('uk-UA')+' '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})+': '+lines.join('\n')+'. Разом '+money(sum),...me.orders.slice(0,9)];store();
-  orderDone('Замовлення:\n'+lines.join('\n')+'\nРазом: '+money(sum)+'\n'+[me.surname,me.name,me.middle].filter(Boolean).join(' ')+', '+me.phone+'\n'+way+', '+me.addr+', '+me.post+'\nОплата: '+pay,lines,way,pays.querySelector('.on svg'),pay,sum);
+  orderDone('Замовлення:\n'+lines.join('\n')+'\nРазом: '+money(sum)+'\n'+[me.surname,me.name,me.middle].filter(Boolean).join(' ')+', '+me.phone+'\n'+way+', '+me.addr+', '+me.post+'\nОплата: '+pay,lines,way,pays.querySelector('.on svg.pi'),pay,sum);
  });
  ok.classList.add('confirm');
  dlg.replaceChildren(xBtn(),el('h2','Оформлення','ctitle'),...inputs.slice(0,2),inputs[5],inputs[2],el('h3','Служба доставки','mid'),ways,inputs[3],inputs[4],el('h3','Спосіб оплати','mid'),pays,info,totalLine(sum),err,ok);
@@ -929,66 +930,85 @@ const sky=el('div','','sky');sky.setAttribute('aria-hidden','true');
 for(let i=0;i<45;i++){const st=el('i'),z=6+Math.random()*9;st.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;width:${z}px;height:${z}px;animation-duration:${4+Math.random()*5}s;animation-delay:-${Math.random()*9}s`;sky.append(st)}
 document.body.append(sky);
 const snow=el('div','','snow');snow.setAttribute('aria-hidden','true');
-// Сніжинки-дендрити: шість однакових променів з бічними гілочками. Чотири різні форми малюються один раз.
-function flake(shape,color){
- const c=el('canvas');c.width=c.height=128;const g=c.getContext('2d');g.translate(64,64);g.strokeStyle=color;g.lineCap='round';
+// Сніжинки: кожна з шести однакових променів. Чотири типи по три випадкові форми, тому вони всі різні.
+function flake(type,color){
+ const c=el('canvas');c.width=c.height=128;const g=c.getContext('2d');g.translate(64,64);g.strokeStyle=g.fillStyle=color;g.lineCap=g.lineJoin='round';
+ const R=(a,b)=>a+Math.random()*(b-a);
  const line=(x1,y1,x2,y2,w)=>{g.lineWidth=w;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()};
+ // напівпрозора «крижана» пластинка з тонким краєм
+ const plate=(pts,w)=>{g.beginPath();pts.forEach(p=>g.lineTo(p[0],p[1]));g.closePath();g.globalAlpha=.28;g.fill();g.globalAlpha=1;g.lineWidth=w;g.stroke()};
+ const hex=(x,y,r,turn)=>plate([0,1,2,3,4,5].map(k=>[x+r*Math.cos(k*Math.PI/3+turn),y+r*Math.sin(k*Math.PI/3+turn)]),1.6);
+ const branches=[],n=type===0?7:type===3?3:2;
+ for(let i=0;i<n;i++){const t=14+(i+R(.2,.8))*40/n;branches.push([t,R(.35,.75)*(62-t)*(type===0?.75:1)])}
+ const core=R(14,24),tip=R(8,13),wide=R(9,15);
  for(let k=0;k<6;k++){
-  line(0,0,0,-60,3.6);
-  for(const [t,len] of shape){
+  line(0,0,0,-60,type===1?2.4:3.2);
+  if(type===1){plate([[0,-18],[wide,-34],[wide*.8,-50],[0,-61],[-wide*.8,-50],[-wide,-34]],1.8);line(0,-36,wide*.7,-46,1.2);line(0,-36,-wide*.7,-46,1.2)}
+  if(type===2)plate([[0,-61],[tip*.8,-52],[tip*.55,-40],[0,-34],[-tip*.55,-40],[-tip*.8,-52]],1.8);
+  if(type!==1)for(const [t,len] of type===2?branches.map(([t,l])=>[t*.6,l*.6]):branches){
    for(const side of [-1,1]){
-    const dx=side*len*.87,dy=-len*.5;line(0,-t,dx,-t+dy,2.4);
-    for(const q of [.45,.75]){const x=dx*q,y=-t+dy*q,m=len*.3*(1.2-q);line(x,y,x,y-m*1.5,1.4);line(x,y,x+side*m*1.4,y+m*.3,1.4)}
+    const dx=side*len*.87,dy=-len*.5;line(0,-t,dx,-t+dy,type===0?1.8:2.3);
+    if(type===0)for(const q of [.3,.55,.8]){const x=dx*q,y=-t+dy*q,m=len*.34*(1.1-q);line(x,y,x,y-m*1.4,1.1);line(x,y,x+side*m*1.2,y+m*.4,1.1)}
+    if(type===3){hex(dx,-t+dy,len*.14+1.5,0);line(dx*.55,-t+dy*.55,dx*.55,-t+dy*.55-len*.28,1.4)}
    }
   }
+  if(type===3)hex(0,-58,5,Math.PI/6);
   g.rotate(Math.PI/3);
  }
- g.lineWidth=2;g.beginPath();for(let k=0;k<6;k++)g.lineTo(11*Math.cos(k*Math.PI/3),11*Math.sin(k*Math.PI/3));g.closePath();g.stroke();
+ hex(0,0,type===1?core+4:core*.55,type===2?0:Math.PI/6);
+ if(type===1||type===2)hex(0,0,core*.5,Math.PI/6);
  return c.toDataURL();
 }
-const SHAPES=[[[18,13],[32,22],[45,15],[54,8]],[[22,24],[38,17],[51,9]],[[28,11],[42,24],[55,7]],[[16,9],[27,15],[38,13],[48,11],[55,6]]];
-const flakeCss=el('style');
-flakeCss.textContent=SHAPES.map((sh,i)=>`.snow i.v${i}{background-image:url(${flake(sh,'#eaf4ff')})}:root[data-theme="light"] .snow i.v${i}{background-image:url(${flake(sh,'#6f9fd8')})}`).join('');
+const flakeCss=el('style'),KINDS=12;
+flakeCss.textContent=Array.from({length:KINDS},(_,i)=>`.snow i.v${i}{background-image:url(${flake(i%4,'#eaf4ff')})}:root[data-theme="light"] .snow i.v${i}{background-image:url(${flake(i%4,'#6f9fd8')})}`).join('');
 document.head.append(flakeCss);
 for(let i=0,n=innerWidth<700?26:46;i<n;i++){
  // більшість дрібні, кілька великих; великі «ближче», тому падають швидше та яскравіші
- const f=el('i','','v'+i%SHAPES.length),k=Math.random()**2,z=9+k*31,d=(24-k*13)*(.75+Math.random()*.6);
+ const f=el('i','','v'+i%KINDS),k=Math.random()**4,z=9+k*29,d=(42-k*18)*(.8+Math.random()*.5);
  f.style.cssText=`left:${Math.random()*100}%;width:${z}px;height:${z}px;opacity:${.35+k*.4+Math.random()*.2};animation-duration:${d}s;animation-delay:-${Math.random()*d}s;--x:${Math.random()*140-70}px;--r:${(Math.random()<.5?-1:1)*(60+Math.random()*300)}deg`;
  snow.append(f);
 }
 document.body.append(snow);
-// Кучугура внизу: помітна за кілька хвилин, а коли людина гортає вниз, осипається за край і збирається знову
-{const pile=el('canvas','','pile'),g=pile.getContext('2d'),STEP=6,H=90;pile.setAttribute('aria-hidden','true');
- let h=[],last=Date.now(),lastY=scrollY,falling=false;
- const size=()=>{const n=Math.ceil(innerWidth/STEP)+1;h=Array.from({length:n},(_,i)=>h[i]||0);pile.width=innerWidth;pile.height=H;draw()};
- function draw(){
-  g.clearRect(0,0,pile.width,H);
-  if(!h.some(v=>v>.5))return;
-  const light=document.documentElement.dataset.theme==='light',fill=g.createLinearGradient(0,H-70,0,H);
+// Сніг збирається внизу екрана; коли людина гортає вниз, він падає в самий кінець сторінки й лишається там
+{const pile=el('canvas','','pile'),floor=el('canvas','','floor'),STEP=6,H=90,FH=120;
+ pile.setAttribute('aria-hidden','true');floor.setAttribute('aria-hidden','true');
+ let h=[],low=[],last=Date.now(),lastY=scrollY,falling=false;
+ const size=()=>{const n=Math.ceil(innerWidth/STEP)+1,fit=a=>Array.from({length:n},(_,i)=>a[i]||0);h=fit(h);low=fit(low);
+  pile.width=floor.width=document.documentElement.clientWidth;pile.height=H;floor.height=FH;paintSnow(pile,h);paintSnow(floor,low)};
+ const paintSnow=(c,a)=>{
+  const g=c.getContext('2d'),B=c.height;g.clearRect(0,0,c.width,B);
+  const top=Math.max(...a);if(!(top>.5))return;
+  const light=document.documentElement.dataset.theme==='light',fill=g.createLinearGradient(0,B-Math.max(top,40),0,B);
   fill.addColorStop(0,light?'#dcebff':'#fbfdff');fill.addColorStop(1,light?'#a9c8ee':'#b7cdea');
-  g.fillStyle=fill;g.globalAlpha=.93;g.beginPath();g.moveTo(0,H);g.lineTo(0,H-h[0]);
-  for(let i=1;i<h.length;i++)g.quadraticCurveTo((i-1)*STEP,H-h[i-1],(i-.5)*STEP,H-(h[i-1]+h[i])/2);
-  g.lineTo(pile.width,H-h.at(-1));g.lineTo(pile.width,H);g.fill();
-  g.globalAlpha=1;g.fillStyle='#fff';for(let i=2;i<h.length;i+=7)if(h[i]>6)g.fillRect(i*STEP,H-h[i]*((i*37)%10/14)-2,1.5,1.5);
- }
+  g.fillStyle=fill;g.globalAlpha=.93;g.beginPath();g.moveTo(0,B);g.lineTo(0,B-a[0]);
+  for(let i=1;i<a.length;i++)g.quadraticCurveTo((i-1)*STEP,B-a[i-1],(i-.5)*STEP,B-(a[i-1]+a[i])/2);
+  g.lineTo(c.width,B-a.at(-1));g.lineTo(c.width,B);g.fill();
+  g.globalAlpha=1;g.fillStyle='#fff';for(let i=2;i<a.length;i+=7)if(a[i]>6)g.fillRect(i*STEP,B-a[i]*((i*37)%10/14)-2,1.5,1.5);
+ };
+ const atEnd=()=>innerHeight+scrollY>=document.documentElement.scrollHeight-FH;
+ const dropSnow=()=>{
+  if(falling||Math.max(...h)<3)return;
+  falling=true;pile.classList.add('fall');
+  setTimeout(()=>{low=low.map((v,i)=>Math.min(105,v+h[i]));h.fill(0);paintSnow(pile,h);paintSnow(floor,low);pile.classList.remove('fall');falling=false},850);
+ };
  setInterval(()=>{
   const now=Date.now(),dt=Math.min((now-last)/1000,1);last=now;
   if(document.hidden||falling)return;
+  // на самому кінці сторінки сніг лягає одразу вниз
+  const end=atEnd(),a=end?low:h,max=end?105:80;
+  if(end)dropSnow();
   // три маленькі грудочки за крок у випадкових місцях, тому край нерівний
-  for(let k=0;k<3;k++){const c=Math.random()*h.length,a=h.length*.0062*dt*(.5+Math.random());
-   for(let i=Math.max(0,c-12|0);i<Math.min(h.length,c+12);i++)h[i]+=a*Math.exp(-((i-c)**2)/32)*Math.max(0,1-h[i]/80)*(1+.3*Math.sin(i*.11)+.18*Math.sin(i*.37+2))}
-  draw();
+  for(let k=0;k<3;k++){const c=Math.random()*a.length,m=a.length*.0062*dt*(.5+Math.random());
+   for(let i=Math.max(0,c-12|0);i<Math.min(a.length,c+12);i++)a[i]=Math.min(max,a[i]+m*Math.exp(-((i-c)**2)/32)*Math.max(0,1-a[i]/max)*(1+.3*Math.sin(i*.11)+.18*Math.sin(i*.37+2)))}
+  paintSnow(end?floor:pile,a);
  },250);
  addEventListener('scroll',()=>{
   const down=scrollY-lastY;
   if(down<0){lastY=scrollY;return}
-  if(down<60||falling)return;
-  lastY=scrollY;
-  if(Math.max(...h)<3)return;
-  falling=true;pile.classList.add('fall');
-  setTimeout(()=>{h.fill(0);draw();pile.classList.remove('fall');falling=false},900);
+  if(down<60&&!atEnd())return;
+  lastY=scrollY;dropSnow();
  },{passive:true});
- addEventListener('resize',size);size();document.body.append(pile);
+ addEventListener('resize',size);size();document.body.append(pile,floor);
 }
 document.querySelector('header .logo').onclick=()=>{cat='Усі';$('q').value='';location.hash='home';shop();scrollTo(0,0)};
 [...sky.children].forEach((st,i)=>{st.className='s'+i%4;if(i%9===0){st.style.width=st.style.height='18px'}});
