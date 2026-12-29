@@ -393,7 +393,7 @@ function checkout(lines,sum){
  const inputs=F.map(([k,t])=>{const i=el('input');i.placeholder=t;i.setAttribute('aria-label',t);i.value=me[k]||'';i.oninput=()=>{me[k]=i.value};return i});
  phoneFormat(inputs[2]);
  const ways=el('div','','ways'),err=el('p');let way='';inputs[3].hidden=inputs[4].hidden=true;
- for(const [ico,n] of [['🚚','Нова пошта'],['📦','ROZETKA Delivery'],['🚐','Meest Експрес'],['✉️','Укрпошта']]){
+ for(const [ico,n] of [['🚚','Нова пошта']]){
   const b=btn(ico+' '+n,()=>{way=n;inputs[3].hidden=inputs[4].hidden=false;inputs[4].placeholder=inputs[4].ariaLabel='Відділення або поштомат: '+n;[...ways.children].forEach(x=>x.classList.toggle('on',x===b))},'alt');ways.append(b)}
  let pay='';const pays=el('div','','ways'),info=el('div','','payinfo');info.hidden=true;
  function payInfo(t){
@@ -416,6 +416,7 @@ function checkout(lines,sum){
   dlg.replaceChildren(el('h2','Залишився один крок'),el('p','Скопіюйте текст і надішліть продавцю. Автоматично він поки не надсилається.'),out,btn('Закрити',()=>dlg.close()));out.select();
  });
  dlg.replaceChildren(btn('Закрити',()=>dlg.close(),'alt'),el('h2','Оформлення'),...inputs.slice(0,2),inputs[5],inputs[2],el('h3','Служба доставки'),ways,inputs[3],inputs[4],el('h3','Спосіб оплати'),pays,info,el('h3','Разом: '+money(sum)),err,ok);
+ ways.firstChild.click();
  npAttach(inputs[3],inputs[4],ways,()=>way);
  dlg.showModal();
 }
