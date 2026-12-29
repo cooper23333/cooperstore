@@ -321,7 +321,8 @@ function goodRow(p) {
   const row = el('div', '', 'good'), im = el('img'), info = el('div'), msg = el('small');
   row.dataset.q = (p.sku + ' ' + p.name).toLowerCase();
   im.src = '/img/' + p.i + '.jpg'; im.alt = ''; im.loading = 'lazy';
-  info.append(el('p', p.name), el('small', 'Артикул: ' + p.sku));
+  const title = el('p', p.name); title.title = p.name;
+  info.append(title, el('small', 'Артикул: ' + p.sku));
   const num = (label, value) => {
     const w = el('label', label), i = el('input');
     i.type = 'number'; i.min = 0; i.step = 1; i.inputMode = 'numeric'; i.value = value || '';
