@@ -296,13 +296,17 @@ html body .pick .add{flex:1;min-width:0;height:40px;padding:0 8px;white-space:no
 #grid .row strong,#grid .row s{white-space:nowrap}
 #prod .pick{max-width:300px;margin:6px 0 10px}
 @media(max-width:760px){#grid .pick{flex-direction:column;align-items:stretch}#grid .step{justify-content:space-between}#grid .step input.qty{flex:1}#grid .pick .add{flex:none;width:100%}}
-.rel{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:12px}
-.rel article{display:flex;flex-direction:column;gap:10px;min-width:0;padding:12px;cursor:pointer}
-.rel h3{margin:0;font-size:.95rem;line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.relh{margin:22px 0 0;font-size:1rem}
+.rel{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px;max-width:560px}
+.rel article{display:flex;flex-direction:column;gap:6px;min-width:0;padding:6px;border-radius:14px;cursor:pointer}
+.rel .pic{aspect-ratio:1;width:100%;height:auto;margin:0;border-radius:10px;overflow:hidden}
+.rel .pic:hover{transform:none;box-shadow:none}
+.rel h3{margin:0;font-size:.72rem;font-weight:600;line-height:1.3;height:2.6em;overflow:hidden}
 .rel h3 a{color:inherit;text-decoration:none}
-.rel article>span{margin-top:auto;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
-.rel strong,.rel s{white-space:nowrap}
-@media(max-width:760px){.rel{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.rel .pick{flex-direction:column;align-items:stretch}.rel .step{justify-content:space-between}.rel .step input.qty{flex:1}html body .rel .pick .add{flex:none;width:100%}}
+.rel article>span{display:flex;flex-direction:column;margin-top:auto}
+.rel article>span strong{font-size:.95rem;white-space:nowrap}
+.rel article>span s{font-size:.72rem;white-space:nowrap}
+html body .rel .add{width:100%;height:30px;min-height:0;margin:0;padding:0 4px;font-size:.75rem;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -652,7 +656,8 @@ function relatedBlock(i){
  for(const k of related(i)){
   const p=P[k],a=el('article'),title=el('h3'),go=el('a',p[0]);a.dataset.id=k;
   go.href=(PRETTY?'/ua/':'#p/')+SLUG[k];title.append(go);
-  a.append(Object.assign(el('div','','pic'),{innerHTML:p[3]}),title,price(p),buyRow(k));list.append(a);
+  const add=btn('У кошик',()=>{cart[k]=(cart[k]||0)+1;basket();add.textContent='Додано ✓';setTimeout(()=>add.textContent='У кошик',1200)},'add');
+  a.title=p[0];a.append(Object.assign(el('div','','pic'),{innerHTML:p[3]}),title,price(p),add);list.append(a);
  }
  return list;
 }
@@ -665,7 +670,7 @@ function product(){
  const pick=buyRow(i);info.append(el('h2',p[0]),el('p','Артикул: '+p[6],'sku'),price(p),pick,btn('Купити зараз',()=>{const q=pick.qty();checkout([p[0]+' [арт. '+p[6]+'] × '+q+(p[2]?' = '+q*p[2]+' грн':'')],q*p[2])},'buy'));
  top.append(Object.assign(el('div','','big'),{innerHTML:p[3]}),info);
  prod.replaceChildren(btn('Назад до магазину',()=>{location.hash='shop'},'alt'),top,el('h3','Опис'),el('p',i in DESC?DESC[i]||'У файлі з Prom для цього товару немає опису.':'Завантажуємо опис…','desc'));
- prod.append(el('h3','Рекомендовані супутні товари'),relatedBlock(i));
+ info.append(el('h3','Рекомендовані супутні товари','relh'),relatedBlock(i));
 }
 addEventListener('hashchange',()=>{product();if(!prod.hidden)scrollTo(0,0)});
 addEventListener('popstate',()=>{product();if(!prod.hidden)scrollTo(0,0)});
