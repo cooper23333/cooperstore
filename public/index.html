@@ -419,6 +419,9 @@ html body .logo{white-space:nowrap}
 html body #grid article .vars button,html body .ptop .vars button{display:inline-block;width:auto;margin:0;padding:5px 11px;font-size:.76rem}
 html body #grid article .vars button.on,html body .ptop .vars button.on{background:#f4f5f7!important;border-color:#f4f5f7;color:#101114!important}
 :root[data-theme="light"] body #grid article .vars button.on,:root[data-theme="light"] body .ptop .vars button.on{background:#101114!important;color:#fff!important}
+html body #grid article .vars button.dot,html body .ptop .vars button.dot{width:30px;height:30px;min-width:30px;padding:0;margin:2px 3px;border-radius:50%;background:var(--dot)!important;border:1px solid #ffffff66;box-shadow:inset 0 1px 2px #ffffff55}
+html body #grid article .vars button.dot.on,html body .ptop .vars button.dot.on{background:var(--dot)!important;outline:2px solid #2dd4bf;outline-offset:3px}
+:root[data-theme="light"] body #grid article .vars button.dot,:root[data-theme="light"] body .ptop .vars button.dot{background:var(--dot)!important;border-color:#10111455}
 </style>
 </head>
 <body>
@@ -506,13 +509,13 @@ const COLORS=[['Сірий','#8b93a7'],['Білий','#f1f1f1'],['Синій','#
 const BRANDS=["Anker", "AJAZZ", "Attack Shark", "AULA", "GameSir", "HTC", "Lenovo", "North Edge", "Philips", "Xiaomi"];
 let hue=COLORS[0];
 // Різновиди одного товару (артикул: об’єм), від меншого до більшого
-const VARS=[{IL020016:'16',IL020032:'32',IL020064:'64',IL0200128:'128'},{IL020232:'32',IL020264:'64',IL0202128:'128'},{IL020164:'64',IL0201128:'128'}]
+const VARS=[{IL020016:'16',IL020032:'32',IL020064:'64',IL0200128:'128'},{IL020232:'32',IL020264:'64',IL0202128:'128'},{IL020164:'64',IL0201128:'128'},{'5015':'#ffffff Білий','5036':'#111111 Чорний'}]
  .map(g=>Object.entries(g).map(([sku,size])=>[SKU.indexOf(sku),size]).filter(x=>x[0]>=0));
 const picked=new Map();
 function varRow(i,choose){
  const g=VARS.find(g=>g.some(x=>x[0]===i));if(!g)return '';
- const row=el('div','','vars');row.append(el('span','Пам’ять:'));
- for(const [j,size] of g){const b=btn(size+' GB',()=>{if(j!==i){picked.set(g,j);choose(j)}},'alt'+(j===i?' on':''));b.setAttribute('aria-pressed',j===i);row.append(b)}
+ const row=el('div','','vars');const colour=g[0][1][0]==='#';row.append(el('span',colour?'Колір:':'Пам’ять:'));
+ for(const [j,size] of g){const b=btn(colour?'':size+' GB',()=>{if(j!==i){picked.set(g,j);choose(j)}},'alt'+(j===i?' on':''));b.setAttribute('aria-pressed',j===i);if(colour){const[hex,name]=size.split(' ');b.classList.add('dot');b.style.setProperty('--dot',hex);b.title=name;b.setAttribute('aria-label',name)}row.append(b)}
  return row;
 }
 function price(p){const w=el('span');w.append(el('strong',money(p[2])));if(p[4]>p[2])w.append(el('s',p[4]+' грн','was'));return w}
@@ -1007,6 +1010,9 @@ addPhotos(Object.fromEntries(P.map((_,i)=>[i,'/img/'+i+'.jpg?v=2'])));
 Не надіслано продавцю=Не отправлен продавцу
 Про компанію=О компании
 Пам’ять:=Память:
+Колір:=Цвет:
+Чорний=Черный
+Білий=Белый
 Інтернет-магазин «Kontora Systems»=Интернет-магазин «Kontora Systems»
 Графік роботи=График работы
 Пн–Нд: 9:00–18:00=Пн–Вс: 9:00–18:00
