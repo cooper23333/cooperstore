@@ -813,7 +813,7 @@ function addDesc(d){Object.assign(DESC,d);product()}
 product();
 {const t=el('script');t.src='/desc.js';document.body.append(t)}
 function addPhotos(d){for(const k in d)P[k][3]='<img src="'+d[k]+'" alt="" loading="lazy">';shop();basket();product();history_()}
-addPhotos(Object.fromEntries(P.map((_,i)=>[i,'/img/'+i+'.jpg'])));
+addPhotos(Object.fromEntries(P.map((_,i)=>[i,'/img/'+i+'.jpg?v=2'])));
 
 // Меню категорій на телефоні
 {const burger=btn('',()=>{
