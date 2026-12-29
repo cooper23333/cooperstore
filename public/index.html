@@ -281,20 +281,21 @@ html body header .logo{margin-right:auto;margin-left:10px}
 #grid article .row{display:flex;flex-direction:column;align-items:stretch;gap:8px}
 #grid article .row>span{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}
 #grid article .row strong,#grid article .row s{white-space:nowrap}
-html body #grid article .row button{width:100%;white-space:nowrap}
+html body #grid article .row .step button{width:34px;min-width:34px;flex:none}
 .banner .robot{max-height:130px;width:auto;margin:0 auto}
 .banner{min-height:0!important;height:auto!important}
 }
-[data-add][hidden],.step[hidden]{display:none!important}
-.step{display:flex;align-items:center;justify-content:space-between;gap:6px}
-html body .step button{width:40px;min-width:40px;height:40px;padding:0;flex:none}
-.step input.qty{width:54px;min-width:0;height:40px;text-align:center;-moz-appearance:textfield;appearance:textfield}
+.pick{display:flex;align-items:center;gap:8px;width:100%}
+.step{display:flex;align-items:center;gap:4px}
+html body .step button{width:32px;min-width:32px;height:40px;padding:0;flex:none}
+.step input.qty{width:40px;min-width:0;height:40px;padding:0;text-align:center;-moz-appearance:textfield;appearance:textfield}
 .step input::-webkit-inner-spin-button,.step input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
-#prod .step{width:220px;justify-content:center;gap:10px;margin:0 0 10px}
-@media(max-width:760px){#grid .step input.qty{flex:1;width:100%;padding:0}html body #grid .step button{width:36px;min-width:36px}}
-#grid .row{flex-wrap:wrap}
+html body .pick .add{flex:1;min-width:0;height:40px;padding:0 8px;white-space:nowrap}
+#grid .row{display:flex;flex-direction:column;align-items:stretch;gap:10px}
+#grid .row>span{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
 #grid .row strong,#grid .row s{white-space:nowrap}
-#grid .row .step{width:100%;justify-content:center;gap:10px}
+#prod .pick{max-width:300px;margin:6px 0 10px}
+@media(max-width:760px){#grid .pick{flex-direction:column;align-items:stretch}#grid .step{justify-content:space-between}#grid .step input.qty{flex:1}#grid .pick .add{flex:none;width:100%}}
 </style>
 </head>
 <body>
@@ -390,7 +391,7 @@ function shop(){
   if(cat!=='Усі'&&p[1]!==cat&&SUB[i]!==cat&&!(BRANDS.includes(cat)&&p[0].toLowerCase().includes(cat.toLowerCase())))return '';
   if(!(p[0]+' '+p[5]+' '+p[6]).toLowerCase().includes(q))return '';
   const a=el('article'),r=el('div','','row');
-  const add=btn('У кошик',()=>{cart[i]=1;basket()});add.dataset.add=i;r.append(price(p),add);
+  r.append(price(p),buyRow(i));
   const pic=Object.assign(el('div','','pic'),{innerHTML:p[3]});
   a.dataset.id=i;const title=el('h3'),go=el('a',p[0]);go.href=(PRETTY?'/ua/':'#p/')+SLUG[i];title.append(go);a.append(pic,title,el('p','Артикул: '+p[6],'sku'));
   if(i===-1){
@@ -405,7 +406,6 @@ function shop(){
  const cards=[...$('grid').querySelectorAll('article')];cards.forEach((c,k)=>c.hidden=k>=limit);
  if(cards.length>limit)$('grid').append(btn('Показати ще ('+(cards.length-limit)+')',()=>{limit+=24;shop()},'alt'));
  if(!cards.length)$('grid').append(el('p','Нічого не знайдено.'));
- syncSteppers();
 }
 function basket(){
  let sum=0,n=0;const lines=[],nodes=[];
@@ -424,21 +424,18 @@ function basket(){
   nodes.push(el('h3','Разом: '+money(sum),'total'),btn('Оформити замовлення',()=>checkout(lines,sum)));
  }
  $('items').replaceChildren(...nodes);$('toCart').textContent='Кошик: '+n;
- syncSteppers();
 }
-// Коли товар у кошику, замість «У кошик» показуємо − кількість +
-function syncSteppers(){
- for(const b of document.querySelectorAll('[data-add]')){
-  const i=b.dataset.add,q=cart[i]||0;let st=b.nextElementSibling;
-  if(!st||!st.classList.contains('step')){
-   const set=v=>{cart[i]=Math.min(999,Math.max(0,Math.floor(v)||0));basket()};
-   st=el('div','','step');
-   const input=Object.assign(el('input','','qty'),{type:'number',min:0,max:999,ariaLabel:'Кількість',onchange:e=>set(+e.target.value)});
-   st.append(btn('−',()=>set((cart[i]||0)-1),'alt'),input,btn('+',()=>set((cart[i]||0)+1),'alt'));
-   b.after(st);
-  }
-  b.hidden=q>0;st.hidden=!q;st.children[1].value=q;
- }
+// Вибір кількості і кнопка, яка додає в кошик саме стільки
+function buyRow(i){
+ const clamp=v=>Math.min(999,Math.max(1,Math.floor(v)||1));
+ const input=Object.assign(el('input','','qty'),{type:'number',min:1,max:999,value:1,ariaLabel:'Кількість',onchange:()=>{input.value=clamp(+input.value)}});
+ const step=el('div','','step');
+ step.append(btn('−',()=>{input.value=clamp(+input.value-1)},'alt'),input,btn('+',()=>{input.value=clamp(+input.value+1)},'alt'));
+ const add=btn('У кошик',()=>{
+  const q=clamp(+input.value);cart[i]=(cart[i]||0)+q;basket();input.value=1;
+  add.textContent='Додано '+q+' ✓';setTimeout(()=>add.textContent='У кошик',1200)},'add');
+ const row=el('div','','pick');row.append(step,add);row.qty=()=>clamp(+input.value);
+ return row;
 }
 // Payment details: fill in when the merchant account is ready
 const PAY={iban:'',name:'',links:{}};
@@ -610,11 +607,9 @@ function product(){
  document.body.classList.toggle('prod',!!p);prod.hidden=!p;
  if(!p){prod.replaceChildren();if(wasProd&&location.hash!=='#cabinet'){const y=shopY;requestAnimationFrame(()=>scrollTo(0,y))}wasProd=false;return}
  wasProd=true;const i=at,top=el('div','','ptop'),info=el('div');
- info.append(el('h2',p[0]),el('p','Артикул: '+p[6],'sku'),price(p),Object.assign(btn('У кошик',()=>{cart[i]=1;basket()}),{className:'add'}),btn('Купити зараз',()=>{const q=cart[i]||1;checkout([p[0]+' [арт. '+p[6]+'] × '+q+(p[2]?' = '+q*p[2]+' грн':'')],q*p[2])},'buy'));
- info.querySelector('.add').dataset.add=i;
+ const pick=buyRow(i);info.append(el('h2',p[0]),el('p','Артикул: '+p[6],'sku'),price(p),pick,btn('Купити зараз',()=>{const q=pick.qty();checkout([p[0]+' [арт. '+p[6]+'] × '+q+(p[2]?' = '+q*p[2]+' грн':'')],q*p[2])},'buy'));
  top.append(Object.assign(el('div','','big'),{innerHTML:p[3]}),info);
  prod.replaceChildren(btn('Назад до магазину',()=>{location.hash='shop'},'alt'),top,el('h3','Опис'),el('p',i in DESC?DESC[i]||'У файлі з Prom для цього товару немає опису.':'Завантажуємо опис…','desc'));
- syncSteppers();
 }
 addEventListener('hashchange',()=>{product();if(!prod.hidden)scrollTo(0,0)});
 addEventListener('popstate',()=>{product();if(!prod.hidden)scrollTo(0,0)});
