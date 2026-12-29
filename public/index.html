@@ -261,6 +261,9 @@ footer .pm{display:flex;align-items:center;gap:8px}
 .plogo.plata img{height:22px}.plogo.visa img{height:15px}
 .plogo .lg-l,:root[data-theme="light"] .plogo .lg-d{display:none}:root[data-theme="light"] .plogo .lg-l{display:block}
 .plogos{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:8px 0 12px}
+dialog h3.mid{text-align:center}
+dialog .ways.one{display:flex;justify-content:center}
+dialog .ways.one button{min-width:56%}
 dialog .ways button.mono{justify-content:center;display:flex;flex-direction:column;align-items:center;gap:3px}
 dialog .ways button.mono small{opacity:.75}
 .ways .plogo{display:flex;justify-content:center;height:24px;margin:0 auto 4px}
@@ -820,7 +823,7 @@ function checkout(lines,sum){
  phoneFormat(inputs[2]);
  const ways=el('div','','ways'),err=el('p');let way='';inputs[3].hidden=inputs[4].hidden=true;
  for(const [ico,n] of [['🚚','Нова пошта']]){
-  const b=btn(ico+' '+n,()=>{way=n;inputs[3].hidden=inputs[4].hidden=false;inputs[4].placeholder=inputs[4].ariaLabel='Відділення або поштомат: '+n;[...ways.children].forEach(x=>x.classList.toggle('on',x===b))},'alt');ways.append(b)}
+  const b=btn(ico+' '+n,()=>{way=n;inputs[3].hidden=inputs[4].hidden=false;inputs[4].placeholder=inputs[4].ariaLabel='Відділення або поштомат: '+n;[...ways.children].forEach(x=>x.classList.toggle('on',x===b))},'alt');ways.append(b);ways.classList.add('one')}
  let pay='';const pays=el('div','','ways'),info=el('div','','payinfo');info.hidden=true;
  function payInfo(t){
   const link=PAY.links[t];info.hidden=false;
@@ -845,7 +848,7 @@ function checkout(lines,sum){
   orderDone('Замовлення:\n'+lines.join('\n')+'\nРазом: '+money(sum)+'\n'+[me.surname,me.name,me.middle].filter(Boolean).join(' ')+', '+me.phone+'\n'+way+', '+me.addr+', '+me.post+'\nОплата: '+pay,lines,way,pays.querySelector('.on svg'),pay,sum);
  });
  ok.classList.add('confirm');
- dlg.replaceChildren(xBtn(),el('h2','Оформлення','ctitle'),...inputs.slice(0,2),inputs[5],inputs[2],el('h3','Служба доставки'),ways,inputs[3],inputs[4],el('h3','Спосіб оплати'),pays,info,totalLine(sum),err,ok);
+ dlg.replaceChildren(xBtn(),el('h2','Оформлення','ctitle'),...inputs.slice(0,2),inputs[5],inputs[2],el('h3','Служба доставки','mid'),ways,inputs[3],inputs[4],el('h3','Спосіб оплати','mid'),pays,info,totalLine(sum),err,ok);
  ways.firstChild.click();
  npAttach(inputs[3],inputs[4],ways,()=>way);
  dlg.showModal();
