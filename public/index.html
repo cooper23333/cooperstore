@@ -309,6 +309,31 @@ P.forEach((p,i)=>p[6]=SKU[i]);
 const TREE={"Електроніка": ["Павербанки", "Мишки", "Геймпади", "Клавіатури", "Зарядки та живлення", "Навушники", "Килимки та кабелі", "Книги та проєктори", "Мікрофони", "Рації", "Ігрові консолі", "Чохли та захисне скло", "Колонки", "Трекери", "Карти пам’яті та флешки"], "Краса та догляд": ["Гоління та стрижка", "Обличчя, волосся, масаж", "Манікюр і педикюр"], "Для дому": ["Кухня", "Інструменти", "Аромат і сон", "Освітлення та лампи", "Різне для дому", "Напої та подарунки", "Відеодзвінки"], "Спорт і туризм": ["Годинники", "Рюкзаки та жилети", "Одяг, взуття, фітнес"], "Дитячі товари": ["Відеоняні", "Іграшки", "Догляд за малюком"], "Іграшки та хобі": ["Радіокеровані моделі"], "Для тварин": ["Годування та напування", "Іграшки для тварин"], "Авто": ["Автоаксесуари"]};
 P.forEach((p,i)=>{if(SUB[i]==='Різне для дому'){p[1]='Без категорії';SUB[i]=''}});
 TREE['Для дому']=TREE['Для дому'].filter(x=>x!=='Різне для дому');TREE['Без категорії']=[];
+// Зрозумілі адреси товарів (slug) з назви, латиницею
+const TR={а:'a',б:'b',в:'v',г:'h',ґ:'g',д:'d',е:'e',є:'ie',ж:'zh',з:'z',и:'y',і:'i',ї:'i',й:'i',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'kh',ц:'ts',ч:'ch',ш:'sh',щ:'shch',ь:'',ю:'iu',я:'ia',ы:'y',э:'e',ё:'e',ъ:''};
+const SLUG=[],BYSLUG=new Map();
+P.forEach((p,i)=>{
+  const full=[...p[0].toLowerCase()].map(c=>TR[c]??c).join('').replace(/['’ʼ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  let s=full.length>50?full.slice(0,50).replace(/-[^-]*$/,''):full;
+  s=s||'tovar';
+  if(BYSLUG.has(s))s+='-'+String(p[6]||i).toLowerCase().replace(/[^a-z0-9]+/g,'-');
+  while(BYSLUG.has(s))s+='-'+i;
+  SLUG[i]=s;BYSLUG.set(s,i);
+});
+// На власному сайті адреса /ua/назва, у попередньому перегляді #p/назва
+const PRETTY=location.protocol.startsWith('http')&&!/claude/.test(location.hostname);
+function productSlug(){
+  const m=location.hash.match(/^#p\/([a-z0-9-]+)$/)||(PRETTY&&!location.hash&&location.pathname.match(/^\/ua\/([a-z0-9-]+)\/?$/));
+  if(m)return m[1];
+  const old=location.hash.match(/^#p-(\d+)$/);
+  return old?SLUG[old[1]]||'':'';
+}
+function prettyUrl(){
+  if(!PRETTY)return;
+  const s=productSlug();
+  if(s)history.replaceState(null,'','/ua/'+s);
+  else if(location.pathname!=='/')history.replaceState(null,'','/'+(location.hash==='#shop'?'':location.hash));
+}
 const money=v=>v?v+' грн':'ціна уточнюється';let limit=24,seen="";
 const $=id=>document.getElementById(id),cart={};
 let cat='Усі';
@@ -328,7 +353,7 @@ function shop(){
   const a=el('article'),r=el('div','','row');
   r.append(price(p),btn('У кошик',e=>{const b=e.target;b.textContent='+1 ✓';setTimeout(()=>b.textContent='У кошик',900);const k=i;cart[k]=(cart[k]||0)+1;basket()}));
   const pic=Object.assign(el('div','','pic'),{innerHTML:p[3]});
-  a.dataset.id=i;const title=el('h3'),go=el('a',p[0]);go.href='#p-'+i;title.append(go);a.append(pic,title,el('p','Артикул: '+p[6],'sku'));
+  a.dataset.id=i;const title=el('h3'),go=el('a',p[0]);go.href=(PRETTY?'/ua/':'#p/')+SLUG[i];title.append(go);a.append(pic,title,el('p','Артикул: '+p[6],'sku'));
   if(i===-1){
    const sw=el('div','','colors'),label=el('p');
    const paint=c=>{hue=c;pic.innerHTML=p[3].replaceAll('#8b93a7',c[1]).replaceAll('#e8ecf4',c[1]);label.textContent='Колір: '+c[0];[...sw.children].forEach((b,k)=>b.classList.toggle('on',COLORS[k]===c))};
@@ -487,7 +512,7 @@ sky.append(el('b','','comet'));
 const qi=$('q'),lens=btn('',()=>{
  qi.hidden=!qi.hidden;lens.classList.toggle('on',!qi.hidden);
  if(qi.hidden){qi.value='';shop();return}
- if(location.hash&&location.hash!=='#shop')location.hash='shop';
+ if(productSlug()||(location.hash&&location.hash!=='#shop'))location.hash='shop';
  qi.focus();
 },'alt lens');
 lens.ariaLabel='Пошук товарів';lens.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg>';
@@ -523,17 +548,20 @@ $('tabs').addEventListener('pointerleave',()=>{lastTick=null});
 $('tabs').addEventListener('click',tick,true);
 const DESC={},prod=el('section');prod.id='prod';prod.hidden=true;document.querySelector('main').append(prod);
 let shopY=0,wasProd=false;
-document.addEventListener('click',e=>{const p=e.target.closest('#grid article[data-id] .pic, #grid article[data-id] h3');if(!p)return;e.preventDefault();shopY=scrollY;location.hash='p-'+p.closest('article').dataset.id});
+document.addEventListener('click',e=>{const p=e.target.closest('#grid article[data-id] .pic, #grid article[data-id] h3');if(!p)return;e.preventDefault();shopY=scrollY;location.hash='p/'+SLUG[p.closest('article').dataset.id]});
 function product(){
- const m=location.hash.match(/^#p-(\d+)$/),p=m&&P[m[1]];
+ const at=BYSLUG.get(productSlug()),p=P[at];
+ prettyUrl();document.title=p?p[0]+' — CooperStore':'CooperStore — магазин';
  document.body.classList.toggle('prod',!!p);prod.hidden=!p;
  if(!p){prod.replaceChildren();if(wasProd&&location.hash!=='#cabinet'){const y=shopY;requestAnimationFrame(()=>scrollTo(0,y))}wasProd=false;return}
- wasProd=true;const i=+m[1],top=el('div','','ptop'),info=el('div');
+ wasProd=true;const i=at,top=el('div','','ptop'),info=el('div');
  info.append(el('h2',p[0]),el('p','Артикул: '+p[6],'sku'),price(p),btn('У кошик',()=>{cart[i]=(cart[i]||0)+1;basket()}),btn('Купити зараз',()=>checkout([p[0]+' [арт. '+p[6]+'] × 1'+(p[2]?' = '+p[2]+' грн':'')],p[2]),'buy'));
  top.append(Object.assign(el('div','','big'),{innerHTML:p[3]}),info);
  prod.replaceChildren(btn('Назад до магазину',()=>{location.hash='shop'},'alt'),top,el('h3','Опис'),el('p',i in DESC?DESC[i]||'У файлі з Prom для цього товару немає опису.':'Завантажуємо опис…','desc'));
 }
 addEventListener('hashchange',()=>{product();if(!prod.hidden)scrollTo(0,0)});
+addEventListener('popstate',()=>{product();if(!prod.hidden)scrollTo(0,0)});
+product();
 function addDesc(d){Object.assign(DESC,d);product()}
 product();
 {const t=el('script');t.src='desc.js';document.body.append(t)}

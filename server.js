@@ -51,7 +51,8 @@ async function novaPoshta(params, res) {
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/np') return novaPoshta(url.searchParams, res);
-  const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+  // /ua/назва-товару відкриває ту саму сторінку
+  const name = url.pathname === '/' || /^\/ua\/[a-z0-9-]+\/?$/.test(url.pathname) ? 'index.html' : url.pathname.slice(1);
   if (!FILES.has(name)) { res.writeHead(404); return res.end('Not found'); }
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(name)] || 'application/octet-stream' });
   fs.createReadStream(path.join(ROOT, name)).pipe(res);
