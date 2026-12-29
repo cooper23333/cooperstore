@@ -253,6 +253,7 @@ html body #cart .total{margin-top:16px}
 .nplist p{margin:6px 10px}
 html body .nplist button{display:block;width:100%;text-align:left;background:none!important;border:0!important;box-shadow:none!important;border-radius:10px;padding:8px 10px;color:var(--text)}
 html body .nplist button:hover{background:#8883!important}
+.payinfo p{overflow-wrap:anywhere;user-select:text}
 </style>
 </head>
 <body>
@@ -398,7 +399,7 @@ function checkout(lines,sum){
  let pay='';const pays=el('div','','ways'),info=el('div','','payinfo');info.hidden=true;
  function payInfo(t){
   const link=PAY.links[t];info.hidden=false;
-  if(t==='Оплата на рахунок')info.replaceChildren(el('p',PAY.iban?'Переказ на IBAN: '+PAY.iban+'. Отримувач: '+PAY.name+'. Сума: '+sum+' грн.':'Реквізити для переказу продавець надішле після оформлення замовлення.'));
+  if(t==='Оплата на рахунок')info.replaceChildren(...['Отримувач: ФОП Купровський Роман Іванович','IBAN: UA583220010000026008370052321','ІПН/ЄДРПОУ: 3301503899','Банк: АТ «Універсал Банк»','(Призначення платежу: сплата за товар)','Сума до сплати: '+sum+' грн.'].map(x=>el('p',x)));
   else if(link){const a=el('a','Перейти до оплати: '+t,'paylink');a.href=link;a.target='_blank';a.rel='noopener';info.replaceChildren(a,el('p','Сума до сплати: '+sum+' грн.'))}
   else info.replaceChildren(el('p','Онлайн-оплата ще не підключена. Продавець надішле посилання на оплату ('+t+') після оформлення.'));
  }
