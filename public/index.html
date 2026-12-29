@@ -254,6 +254,8 @@ html body #cart .total{margin-top:16px}
 html body .nplist button{display:block;width:100%;text-align:left;background:none!important;border:0!important;box-shadow:none!important;border-radius:10px;padding:8px 10px;color:var(--text)}
 html body .nplist button:hover{background:#8883!important}
 .payinfo p{overflow-wrap:anywhere;user-select:text}
+footer .pm{display:flex;align-items:center;gap:8px}
+footer .pm svg{width:20px;height:20px;margin:0;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 </style>
 </head>
 <body>
@@ -279,7 +281,7 @@ html body .nplist button:hover{background:#8883!important}
 <footer>
 <div><h3>Про компанію</h3><p>Інтернет-магазин «CooperStore»</p><p>ФОП Купровський Роман Іванович</p><p>ІПН/ЄДРПОУ: 3301503899</p><p>Телефон: <a href="tel:+380732796755" style="color:inherit">+380 73 279 6755</a></p><p>Email: <a href="mailto:kontorasystems@gmail.com" style="color:inherit">kontorasystems@gmail.com</a></p></div>
 <div><h3>Графік роботи</h3><p>Пн–Нд: 9:00–18:00</p><p>Відправка щодня до 17:00</p></div>
-<div><h3>Методи оплати</h3><p>Apple Pay</p><p>Google Pay</p><p>Оплата картою</p><p>Оплата на рахунок</p></div>
+<div><h3>Методи оплати</h3><p>Apple Pay</p><p>Google Pay</p><p class="pm"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Оплата картою</p><p class="pm"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v11h14V10M10 21v-6h4v6"/></svg>Оплата на рахунок</p></div>
 </footer>
 <script>
 const P=[
@@ -406,7 +408,7 @@ function checkout(lines,sum){
  for(const n of [' Apple Pay','Google Pay','Оплата картою','Оплата на рахунок']){
   const t=n.replace(' ',''),b=btn(t,()=>{pay=t;payInfo(t);[...pays.children].forEach(x=>x.classList.toggle('on',x===b))},'alt');pays.append(b)}
  const phonePay='<rect x="4" y="3" width="10" height="18" rx="2"/><path d="M17 8q3 4 0 8M20 6q4 6 0 12"/>';
- [phonePay,phonePay,'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>','<path d="M3 10l9-6 9 6zM5 10v8M10 10v8M14 10v8M19 10v8M3 21h18"/>'].forEach((d,k)=>pays.children[k].insertAdjacentHTML('afterbegin','<svg class="pi" viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>'));
+ [phonePay,phonePay,'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>','<path d="M3 11l9-8 9 8M5 10v11h14V10M10 21v-6h4v6"/>'].forEach((d,k)=>pays.children[k].insertAdjacentHTML('afterbegin','<svg class="pi" viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>'));
  const ok=btn('Підтвердити замовлення',()=>{
   if(!/^\+380\d{9}$/.test(inputs[2].value.replace(/[\s()-]/g,''))){err.textContent='Введіть телефон у форматі +380XXXXXXXXX.';return}
   if(inputs.slice(0,5).some(i=>!i.value.trim())||!way||!pay){err.textContent='Заповніть усі поля та оберіть доставку й оплату.';return}
