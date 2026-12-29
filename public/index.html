@@ -337,6 +337,23 @@ html body dialog .confirm{display:block;margin:0 auto;width:100%;max-width:340px
 .acts textarea{width:100%}
 .acts .send{display:flex;align-items:center;justify-content:center;width:100%;max-width:300px;height:48px;border-radius:99px;font-weight:600;text-decoration:none;color:#fff;background:linear-gradient(100deg,#7c5cff,#14b8a6)}
 @media(prefers-reduced-motion:reduce){.turtle svg,.turtle .leg,.turtle .neck{animation:none}.turtle svg{margin-left:calc(50% - 60px)}}
+.cabgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start}
+.cabset h3{margin-top:0}
+.cabgrid h2{margin-top:0}
+html body #me .cabset input{width:100%;max-width:none;box-sizing:border-box}
+#hist{white-space:normal}
+#hist .order{display:grid;grid-template-columns:90px minmax(0,1fr) 110px 250px;gap:14px;align-items:center;max-width:none;margin:0;padding:12px 4px;border-radius:0;border:0;border-bottom:1px solid #8884;background:none;box-shadow:none;transform:none}
+.order time{font-size:.9rem;opacity:.75}
+.oline{display:flex;align-items:center;gap:10px;margin:3px 0}
+.oico{width:44px;height:44px;flex:none;border-radius:10px;background:#fff;overflow:hidden}
+.oico img,.oico svg{width:100%;height:100%;object-fit:contain}
+.oname{font-size:.9rem;line-height:1.35}
+.order strong{white-space:nowrap}
+.ostat{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+.ostat span{font-size:.72rem;padding:4px 9px;border-radius:99px;border:1px solid #8885;opacity:.45}
+.ostat span.on{opacity:1;background:#14b8a6;border-color:#14b8a6;color:#04211d;font-weight:700}
+.ostat span.wait{opacity:1;border-color:#f0b429;color:#f0b429}
+@media(max-width:760px){.cabgrid{grid-template-columns:1fr;gap:8px}#hist .order{grid-template-columns:1fr auto}.order time{grid-column:1}.ogoods{grid-column:1/-1;order:2}.order strong{grid-column:2;grid-row:1;justify-self:end}.ostat{grid-column:1/-1;order:3;justify-content:flex-start}}
 </style>
 </head>
 <body>
@@ -526,7 +543,7 @@ async function orderDone(text,lines,way,payIcon,pay,sum){
  dlg.replaceChildren(xBtn(),el('h2','Дякуємо!','ctitle'),turtle,msg,items,meta,acts);dlg.scrollTop=0;
  let sent=false;
  try{const r=await fetch('/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});sent=r.ok&&(await r.json()).sent===true}catch(e){}
- if(sent){msg.textContent='Товар невдовзі буде відправлено';return}
+ if(sent){me.sent=[me.orders[0],...(me.sent||[])].slice(0,10);store();msg.textContent='Товар невдовзі буде відправлено';return}
  msg.textContent='Надішліть замовлення продавцю, і ми відправимо товар';
  const mail=el('a','Надіслати замовлення','send');mail.href='mailto:kontorasystems@gmail.com?subject='+encodeURIComponent('Замовлення CooperStore')+'&body='+encodeURIComponent(text);
  const copy=btn('Скопіювати',async()=>{
@@ -575,13 +592,25 @@ document.addEventListener('click',e=>{if(!dlg.open&&!drawer.contains(e.target)&&
 document.addEventListener('keydown',e=>{if(e.key==='Escape')drawer.classList.remove('open')});
 let me={orders:[]};
 try{me={...me,...JSON.parse(localStorage.getItem('me'))}}catch(e){}
+// Мої замовлення списком: дата, фото, назва, сума, статус
+const STAGES=['Прийнято','В дорозі','Виконано'];
 function history_(){
- const demo=!me.orders.length,list=me.orders;
- $('hist').replaceChildren(...(demo?[el('p','Замовлень ще немає. Ваші замовлення з’являться тут після оформлення в кошику.')]:[]),...list.map((o,k)=>{
-  const [head,total]=o.split('. Разом '),cut=head.indexOf(': '),a=el('article','','order');
-  a.append(el('h3','Замовлення від '+head.slice(0,cut)),...head.slice(cut+2).split('\n').map(t=>el('p',t)),el('strong','До сплати: '+total),el('p',demo?'Приклад':'Текст складено, надішліть його продавцю'));
-  return a}));
+ const list=me.orders;
+ if(!list.length){$('hist').replaceChildren(el('p','Замовлень ще немає. Ваші замовлення з’являться тут після оформлення в кошику.'));return}
+ $('hist').replaceChildren(...list.map(o=>{
+  const [head,total]=o.split('. Разом '),cut=head.indexOf(': ');
+  const row=el('article','','order'),goods=el('div','','ogoods');
+  for(const t of head.slice(cut+2).split('\n')){
+   const m=t.match(/^(.*?) \[арт\. (.*?)\] × (\d+)/),p=m&&P.find(x=>String(x[6])===m[2]);
+   const line=el('div','','oline'),ico=el('span','','oico');if(p)ico.innerHTML=p[3];
+   line.append(ico,el('span',m?m[1]+(m[3]>1?' × '+m[3]:''):t,'oname'));goods.append(line);
+  }
+  const sent=(me.sent||[]).includes(o),st=el('div','','ostat');
+  if(sent)st.append(...STAGES.map((x,n)=>el('span',x,n===0?'on':'')));else st.append(el('span','Не надіслано продавцю','wait'));
+  row.append(el('time',head.slice(0,cut)),goods,el('strong',total),st);
+  return row}));
 }
+addEventListener('hashchange',()=>history_());
 function store(){history_();try{localStorage.setItem('me',JSON.stringify(me));return true}catch(e){return false}}
 for(const k of ['name','surname','middle','phone','addr','post'])$(k).value=me[k]||'';
 $('save').onclick=()=>{for(const k of ['name','surname','middle','phone','addr','post'])me[k]=$(k).value;$('ok').textContent=store()?'Збережено':'Браузер не дозволяє зберегти дані'};
@@ -734,7 +763,7 @@ product();
 function addDesc(d){Object.assign(DESC,d);product()}
 product();
 {const t=el('script');t.src='/desc.js';document.body.append(t)}
-function addPhotos(d){for(const k in d)P[k][3]='<img src="'+d[k]+'" alt="" loading="lazy">';shop();basket();product()}
+function addPhotos(d){for(const k in d)P[k][3]='<img src="'+d[k]+'" alt="" loading="lazy">';shop();basket();product();history_()}
 for(let n=1;n<=6;n++){const t=el('script');t.src='/photos'+n+'.js';t.async=false;document.body.append(t)}
 
 // Меню категорій на телефоні
@@ -751,6 +780,13 @@ for(let n=1;n<=6;n++){const t=el('script');t.src='/photos'+n+'.js';t.async=false
  $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||(TREE[b.textContent]||[]).length)return;close();$('grid').scrollIntoView({block:'start'})});
  addEventListener('keydown',e=>{if(e.key==='Escape')close()});addEventListener('hashchange',close);
 }
+
+// Кабінет: вхід зліва, налаштування справа, замовлення внизу на всю ширину
+{const me_=$('me'),grid=el('div','','cabgrid'),left=el('div'),right=el('div','','cabset');
+ const h=[...me_.querySelectorAll(':scope>h3')],set=h.find(x=>x.textContent==='Мої налаштування'),ord=h.find(x=>x.textContent==='Мої замовлення');
+ const moved=[];for(let n=set;n&&n!==ord;n=n.nextElementSibling)moved.push(n);right.append(...moved);
+ const title=me_.querySelector('h2'),rest=[];for(let n=title.nextElementSibling;n&&n!==ord;n=n.nextElementSibling)rest.push(n);left.append(...rest);
+ const at=title.previousElementSibling;left.prepend(title);grid.append(left,right);if(at)at.after(grid);else me_.prepend(grid);history_();}
 </script>
 </body>
 </html>
