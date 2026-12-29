@@ -520,6 +520,21 @@ body input,body textarea,body select{font-size:16px!important}
 main,header,footer{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
 dialog{max-height:90vh;max-height:90dvh;max-width:calc(100vw - 16px)}
 }
+html body #grid article,html body .hgrid article{position:relative}
+html body #grid article button.share,html body #home .hgrid button.share{position:absolute;top:18px;right:18px;z-index:61;display:grid;place-items:center;width:36px;height:36px;min-width:0;padding:0;margin:0;border-radius:50%;color:#fff;background:#101114cc!important;border:1px solid #ffffff55}
+.share svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2}
+html body .ptop button.share.wide{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;width:auto;margin:6px 0;padding:9px 16px}
+dialog.sharebox{width:min(420px,calc(100vw - 24px));box-sizing:border-box;padding:20px;border-radius:22px;border:1px solid #ffffff33;background:#15161b;color:#fff;text-align:center}
+dialog.sharebox::backdrop{background:#000a}
+.sharebox h3{margin:0 30px 6px}.sname{opacity:.7;font-size:.85rem;margin:0 0 14px}
+.slist{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+html body .slist .s{display:flex;align-items:center;justify-content:center;min-height:46px;margin:0;padding:8px 10px;border-radius:14px;font:600 .9rem system-ui,sans-serif;text-decoration:none;color:#fff!important;border:0;cursor:pointer}
+html body .slist .wa{background:#1f8f4e!important}html body .slist .tg{background:#1c7fb8!important}html body .slist .vb{background:#6a54c7!important}
+html body .slist .ig{background:linear-gradient(135deg,#7b3fc4,#d63a6a,#e8913a)!important}html body .slist .tt{background:#000!important;border:1px solid #ffffff44}
+html body .slist .fb{background:#2a62c9!important}html body .slist .ml{background:#b5533c!important}
+html body .slist .cp,html body .slist .more{background:#2c2e37!important}
+html body dialog.sharebox button.sclose{position:absolute;top:10px;right:10px;width:34px;height:34px;min-width:0;padding:0;border-radius:50%}
+.snote{min-height:1.2em;margin:12px 0 0;font-size:.85rem;color:#2dd4bf}
 </style>
 </head>
 <body>
@@ -610,6 +625,36 @@ let hue=COLORS[0];
 const VARS=[{IL020016:'16',IL020032:'32',IL020064:'64',IL0200128:'128'},{IL020232:'32',IL020264:'64',IL0202128:'128'},{IL020164:'64',IL0201128:'128'},{'5015':'#ffffff Білий','5036':'#111111 Чорний'}]
  .map(g=>Object.entries(g).map(([sku,size])=>[SKU.indexOf(sku),size]).filter(x=>x[0]>=0));
 const picked=new Map();
+// Поширення товару: посилання веде одразу на його сторінку
+function shareLink(i){return (PRETTY?location.origin:'https://cooperstore.onrender.com')+'/ua/'+SLUG[i]}
+function openShare(i){
+ const url=shareLink(i),text=P[i][0]+' — '+P[i][2]+' грн',u=encodeURIComponent(url),t=encodeURIComponent(text);
+ const d=el('dialog','','sharebox'),list=el('div','','slist'),note=el('p','','snote');
+ const close=btn('✕',()=>d.close(),'alt sclose');close.setAttribute('aria-label','Закрити');
+ const link=(name,cls,href)=>{const a=el('a',name,'s '+cls);a.href=href;a.target='_blank';a.rel='noopener';list.append(a)};
+ const copy=()=>{const done=()=>{note.textContent='Посилання скопійовано ✓'};const old=()=>{const x=el('input');x.value=url;d.append(x);x.select();document.execCommand('copy');x.remove();done()};
+  navigator.clipboard?navigator.clipboard.writeText(url).then(done,old):old()};
+ // TikTok та Instagram не приймають посилання напряму: копіюємо і відкриваємо застосунок
+ const paste=(name,cls,href)=>{const b=btn(name,()=>{copy();window.open(href,'_blank','noopener');setTimeout(()=>{note.textContent='Посилання скопійовано. Вставте його в '+name+'.'},60)},'s '+cls);list.append(b)};
+ link('WhatsApp','wa','https://wa.me/?text='+t+'%20'+u);
+ link('Telegram','tg','https://t.me/share/url?url='+u+'&text='+t);
+ link('Viber','vb','viber://forward?text='+t+'%20'+u);
+ paste('Instagram','ig','https://www.instagram.com/');
+ paste('TikTok','tt','https://www.tiktok.com/');
+ link('Facebook','fb','https://www.facebook.com/sharer/sharer.php?u='+u);
+ link('Пошта','ml','mailto:?subject='+t+'&body='+t+'%0A'+u);
+ list.append(btn('Копіювати посилання',copy,'s cp'));
+ if(navigator.share)list.append(btn('Інші застосунки',()=>navigator.share({title:P[i][0],text,url}).catch(()=>{}),'s more'));
+ d.append(close,el('h3','Поширити товар'),el('p',P[i][0],'sname'),list,note);
+ d.addEventListener('close',()=>d.remove());d.onclick=e=>{if(e.target===d)d.close()};
+ document.body.append(d);d.showModal();
+}
+function shareBtn(i,wide){
+ const b=btn('',()=>openShare(i),'alt share'+(wide?' wide':''));
+ b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.6l6.8-4.1M8.6 13.4l6.8 4.1"/></svg>';
+ if(wide)b.append(el('span','Поширити'));else{b.setAttribute('aria-label','Поширити');b.title='Поширити'}
+ return b;
+}
 function varRow(i,choose){
  const g=VARS.find(g=>g.some(x=>x[0]===i));if(!g)return '';
  const row=el('div','','vars');const colour=g[0][1][0]==='#';row.append(el('span',colour?'Колір:':'Пам’ять:'));
@@ -647,7 +692,7 @@ function shop(){
    a.append(sw,label);paint(hue);
   }
   for(const b of BRANDS)if(p[0].toLowerCase().includes(b.toLowerCase()))a.append(btn(b,()=>{cat=b;$('q').value='';shop();$('grid').scrollIntoView({behavior:'smooth'})},'alt brand'));
-  a.append(r);const v=varRow(i,j=>{const n=card(j);a.replaceWith(n)});if(v)r.before(v);return a};
+  a.append(r,shareBtn(i));const v=varRow(i,j=>{const n=card(j);a.replaceWith(n)});if(v)r.before(v);return a};
  const list=P.map((p,i)=>fits(p,i)?i:-1).filter(i=>i>=0);
  // від кожної групи різновидів показуємо одну картку
  const shown=list.filter(i=>{const g=VARS.find(g=>g.some(x=>x[0]===i));if(!g)return true;const own=g.map(x=>x[0]).filter(j=>list.includes(j));return i===(own.includes(picked.get(g))?picked.get(g):own[0])});
@@ -946,7 +991,7 @@ function product(){
  document.body.classList.toggle('prod',!!p);prod.hidden=!p;
  if(!p){prod.replaceChildren();if(wasProd&&location.hash!=='#cabinet'){const y=shopY;requestAnimationFrame(()=>scrollTo(0,y))}wasProd=false;return}
  wasProd=true;const i=at,top=el('div','','ptop'),info=el('div');
- const pick=buyRow(i);info.append(el('h2',p[0]),el('p','Артикул: '+p[6],'sku'),price(p),varRow(i,j=>{location.hash='p/'+SLUG[j]}),pick,btn('Купити зараз',()=>{const q=pick.qty();checkout([p[0]+' [арт. '+p[6]+'] × '+q+(p[2]?' = '+q*p[2]+' грн':'')],q*p[2])},'buy'));
+ const pick=buyRow(i);info.append(el('h2',p[0]),el('p','Артикул: '+p[6],'sku'),price(p),shareBtn(i,true),varRow(i,j=>{location.hash='p/'+SLUG[j]}),pick,btn('Купити зараз',()=>{const q=pick.qty();checkout([p[0]+' [арт. '+p[6]+'] × '+q+(p[2]?' = '+q*p[2]+' грн':'')],q*p[2])},'buy'));
  top.append(Object.assign(el('div','','big'),{innerHTML:p[3]}),info);
  prod.replaceChildren(btn('Назад до магазину',()=>{location.hash='shop'},'alt'),top,el('h3','Опис'),el('p',i in DESC?DESC[i]?DESC[i].replace(/\n\s*\n(?=\s*[•✔✅\-–])/g,'\n'):'У файлі з Prom для цього товару немає опису.':'Завантажуємо опис…','desc'));
  info.append(el('h3','Рекомендовані супутні товари','relh'),relatedBlock(i));
@@ -1037,7 +1082,7 @@ for(let n=0;best.length<12&&n<4;n++)for(const c in TREE){const i=inCat(c).find(i
 const deals=el('div','','hdeals'),grid=el('div','','hgrid');
 for(const i of best){const p=P[i],a=el('article'),title=el('h3'),go=el('a',p[0]);a.dataset.id=i;go.href=(PRETTY?'/ua/':'#p/')+SLUG[i];title.append(go);
  const add=btn('У кошик',()=>{cart[i]=(cart[i]||0)+1;basket();add.textContent='Додано ✓';setTimeout(()=>add.textContent='У кошик',1200)},'add');
- a.append(el('em',pct(off(p))),pic(i,'pic'),title,price(p),add);grid.append(a)}
+ a.append(el('em',pct(off(p))),pic(i,'pic'),title,price(p),add,shareBtn(i));grid.append(a)}
 const more=btn('Увесь каталог',()=>openCat(),'alt hmore');
 deals.append(el('h2','Акції дня'),grid,more);
 // стрілки для рядів, які не вміщаються: мишкою їх інакше не прокрутити
@@ -1180,6 +1225,12 @@ addEventListener('hashchange',route);addEventListener('popstate',route);route();
 Не надіслано продавцю=Не отправлен продавцу
 Про компанію=О компании
 Пам’ять:=Память:
+Поширити=Поделиться
+Поширити товар=Поделиться товаром
+Пошта=Почта
+Копіювати посилання=Копировать ссылку
+Інші застосунки=Другие приложения
+Посилання скопійовано ✓=Ссылка скопирована ✓
 Знайти=Найти
 ☰ Каталог=☰ Каталог
 Акції дня=Акции дня

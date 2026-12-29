@@ -55,13 +55,20 @@ const HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const HOME = ['Kontora Systems — магазин', 'Інтернет-магазин Kontora Systems: електроніка, товари для дому, спорту, дітей і тварин. Доставка Новою поштою.'];
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+// картинка товару для прев’ю посилання у месенджерах
+const SLUGS = Object.keys(SEO);
+const img = (url) => {
+  const i = SLUGS.indexOf(url.split('/ua/')[1]);
+  return i < 0 ? '' : `\n<meta property="og:image" content="${SITE}/img/${i}.jpg">\n<meta name="twitter:card" content="summary_large_image">`;
+};
+
 function page(res, code, title, desc, url) {
   const head = `<title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${esc(url)}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
-<meta property="og:url" content="${esc(url)}">`;
+<meta property="og:url" content="${esc(url)}">${img(url)}`;
   res.writeHead(code, { 'Content-Type': TYPES['.html'] });
   res.end(HTML.replace(/<title>[^<]*<\/title>/, () => head));
 }
