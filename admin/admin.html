@@ -44,11 +44,6 @@
     <h2>Товари <span id="gcount"></span></h2>
     <p class="hint">Клацніть у клітинку, змініть і натисніть OK. Нова ціна — за яку продаєте. Стара — перекреслена (порожньо або 0, щоб не показувати). «± %» піднімає або знижує обидві ціни на вибраний відсоток, після цього натисніть OK.</p>
     <input id="gsearch" type="search" placeholder="Пошук: назва або артикул">
-    <div id="stockbar">
-      <button type="button" id="stockbtn" class="alt">Оновити залишки з файлу складу (CSV)</button>
-      <input type="file" id="stockfile" accept=".csv,text/csv" hidden>
-      <small id="stockmsg" role="status"></small>
-    </div>
     <div id="allbar">
       <input type="checkbox" id="gall" aria-label="Вибрати всі знайдені">
       <b id="allname">Підняти на всіх</b>
@@ -60,7 +55,7 @@
       <small id="allmsg" role="status"></small>
     </div>
     <div class="gwrap">
-      <div class="good ghead"><span></span><span>Фото</span><span>Назва товару</span><span>Артикул</span><span>Кількість</span><span>Стара ціна</span><span>Нова ціна</span><span>± %</span><span>Дії</span></div>
+      <div class="good ghead"><span></span><span>Фото</span><span>Назва товару</span><span>Артикул</span><span>Стара ціна</span><span>Нова ціна</span><span>± %</span><span>Дії</span></div>
       <div id="goods"></div>
     </div>
   </section>

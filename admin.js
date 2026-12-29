@@ -85,10 +85,8 @@ async function setPrice(d, res) {
   if (!p) return send(res, 404, { error: 'Товар не знайдено' });
   const whole = (n) => Number.isInteger(n) && n >= 0 && n <= 1000000;
   const name = d.name === undefined ? undefined : str(d.name, 200);
-  const qty = d.qty === undefined ? undefined : Number(d.qty);
   let value;
   if (name === '') return send(res, 400, { error: 'Назва не може бути порожньою' });
-  if (qty !== undefined && !whole(qty)) return send(res, 400, { error: 'Кількість має бути цілим числом' });
   if (d.price !== undefined) {
     const price = Number(d.price), old = Number(d.old || 0);
     if (!whole(price) || price < 1 || !whole(old)) return send(res, 400, { error: 'Ціна має бути цілим числом гривень, нова — більше нуля' });
@@ -102,13 +100,9 @@ async function setPrice(d, res) {
     await store.setNames(ren);
     nameCache = null;
   }
-  if (qty !== undefined) {
-    const stock = (await store.stock()) || { at: null, qty: {} };
-    await store.setStock({ at: stock.at, qty: { ...stock.qty, [p.sku]: qty } });
-  }
-  const [ov, ren, stock] = await Promise.all([prices(), names(), store.stock()]);
+  const [ov, ren] = await Promise.all([prices(), names()]);
   const c = priced(p, ov);
-  send(res, 200, { ok: true, ...c, name: nameOf(p, ren), qty: stock && Object.hasOwn(stock.qty, p.sku) ? stock.qty[p.sku] : null, changed: c.changed || Object.hasOwn(ren, p.sku) });
+  send(res, 200, { ok: true, ...c, name: nameOf(p, ren), changed: c.changed || Object.hasOwn(ren, p.sku) });
 }
 
 // Підняти або знизити обидві ціни одразу на багатьох товарах. Відповідь містить попередні значення, щоб можна було скасувати.
@@ -136,18 +130,6 @@ async function bulkPrices(d, res) {
     cache = null;
   }
   send(res, 200, { ok: true, count: next.length, before });
-}
-
-// Залишки зі складу: з файлу приходять тільки артикул і кількість (закупівельні ціни не надсилаються)
-async function setStock(d, res) {
-  const known = new Set(CATALOG.map((p) => p.sku));
-  const qty = {};
-  for (const [sku, n] of Object.entries(d.qty || {}).slice(0, CATALOG.length)) {
-    if (known.has(sku) && Number.isInteger(n) && n >= -100000 && n <= 1000000) qty[sku] = n;
-  }
-  if (!Object.keys(qty).length) return send(res, 400, { error: 'У файлі не знайдено жодного артикула з магазину' });
-  await store.setStock({ at: new Date().toISOString(), qty });
-  send(res, 200, { ok: true, count: Object.keys(qty).length });
 }
 
 // Товари замовлення: назва й ціна беруться з каталогу, а не з браузера покупця
@@ -265,9 +247,8 @@ async function handle(req, res, url) {
       return send(res, 200, { online: pay.enabled, orders: orders.map(({ token, ...o }) => o), visits, storage: store.kind, sold: [...SOLD] });
     }
     if (p === '/admin/api/catalog') {
-      const [ov, stock, ren, med] = await Promise.all([prices(), store.stock(), names(), media()]);
-      const qty = (sku) => (stock && Object.hasOwn(stock.qty, sku) ? stock.qty[sku] : null);
-      return send(res, 200, CATALOG.map((x, i) => ({ i, sku: x.sku, name: nameOf(x, ren), ...priced(x, ov), changed: priced(x, ov).changed || Object.hasOwn(ren, x.sku), qty: qty(x.sku), stockAt: stock && stock.at, v: med[x.sku] && med[x.sku].photo ? med[x.sku].v : 0 })));
+      const [ov, ren, med] = await Promise.all([prices(), names(), media()]);
+      return send(res, 200, CATALOG.map((x, i) => ({ i, sku: x.sku, name: nameOf(x, ren), ...priced(x, ov), changed: priced(x, ov).changed || Object.hasOwn(ren, x.sku), v: med[x.sku] && med[x.sku].photo ? med[x.sku].v : 0 })));
     }
     if (p === '/admin/api/testpay' && req.method === 'POST') {
       if (!pay.enabled) return send(res, 400, { error: 'Спочатку додайте в Render змінну MONO_TOKEN' });
@@ -277,7 +258,6 @@ async function handle(req, res, url) {
     if (p === '/admin/api/product') {
       return req.method === 'POST' ? await setProduct(await body(req, 1500000), res) : await product(str(url.searchParams.get('sku'), 40), res);
     }
-    if (p === '/admin/api/stock' && req.method === 'POST') return await setStock(await body(req), res);
     if (p === '/admin/api/prices' && req.method === 'POST') return await bulkPrices(await body(req), res);
     if (p === '/admin/api/price' && req.method === 'POST') return await setPrice(await body(req), res);
     if (p === '/admin/api/order' && req.method === 'POST') return await update(await body(req), res);

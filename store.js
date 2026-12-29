@@ -33,8 +33,6 @@ function fileStore() {
     },
     async names() { return db.names || {}; },
     async setNames(v) { db.names = v; save(); },
-    async stock() { return db.stock || null; },
-    async setStock(v) { db.stock = v; save(); },
     async putPayment(p) { db.payments = db.payments || {}; db.payments[p.invoiceId] = p; save(); },
     async payment(invoiceId) { return (db.payments || {})[invoiceId] || null; },
     async setPrice(sku, v) { db.prices = db.prices || {}; if (v) db.prices[sku] = v; else delete db.prices[sku]; save(); },
@@ -83,8 +81,6 @@ function pgStore() {
     },
     async names() { const [r] = await q("SELECT data FROM meta WHERE key='names'"); return r ? r.data : {}; },
     async setNames(v) { await q("INSERT INTO meta (key, data) VALUES ('names', $1) ON CONFLICT (key) DO UPDATE SET data=$1", [v]); },
-    async stock() { const [r] = await q("SELECT data FROM meta WHERE key='stock'"); return r ? r.data : null; },
-    async setStock(v) { await q("INSERT INTO meta (key, data) VALUES ('stock', $1) ON CONFLICT (key) DO UPDATE SET data=$1", [v]); },
     async putPayment(p) {
       await q(`INSERT INTO payments (invoice_id, order_id, status, amount, created_at, updated_at, key) VALUES ($1,$2,$3,$4,$5,$6,$7)
         ON CONFLICT (invoice_id) DO UPDATE SET status=$3, amount=$4, updated_at=$6`, [p.invoiceId, p.orderId, p.status, p.amount, p.createdAt, p.updatedAt, p.key]);

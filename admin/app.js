@@ -309,8 +309,6 @@ $('t-goods').onclick = () => tab('goods');
 async function loadGoods() {
   try { catalog = await api('catalog'); } catch (e) { alert(e.message); return; }
   $('goods').replaceChildren(...catalog.map(goodRow));
-  const at = catalog[0] && catalog[0].stockAt;
-  $('stockmsg').textContent = at ? 'Залишки станом на ' + when(at) : 'Залишки ще не завантажені';
   findGoods();
 }
 function findGoods() {
@@ -335,45 +333,6 @@ function allLabel() {
 function tick(sku, on) { if (on) picked.add(sku); else picked.delete(sku); }
 $('gall').onchange = () => { for (const r of visibleRows()) { tick(r.dataset.sku, $('gall').checked); r.firstElementChild.checked = $('gall').checked; } allLabel(); };
 $('allclear').onclick = () => { picked.clear(); for (const r of $('goods').children) r.firstElementChild.checked = false; allLabel(); };
-
-// Залишки: файл читається тут, у браузері, на сервер ідуть лише артикул і кількість
-function parseCsv(text) {
-  const sep = text.slice(0, text.indexOf('\n')).split(';').length > 1 ? ';' : ',';
-  const rows = [[]];
-  let v = '', quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (quoted) { if (ch !== '"') v += ch; else if (text[i + 1] === '"') { v += '"'; i++; } else quoted = false; }
-    else if (ch === '"') quoted = true;
-    else if (ch === sep) { rows.at(-1).push(v); v = ''; }
-    else if (ch === '\n') { rows.at(-1).push(v); v = ''; rows.push([]); }
-    else if (ch !== '\r') v += ch;
-  }
-  rows.at(-1).push(v);
-  return rows;
-}
-const skuKey = (s) => String(s).replace(/\s/g, '').toUpperCase().replace(/[АВЕКМНОРСТХ]/g, (c) => 'ABEKMHOPCTX'['АВЕКМНОРСТХ'.indexOf(c)]);
-$('stockbtn').onclick = () => $('stockfile').click();
-$('stockfile').onchange = async () => {
-  const file = $('stockfile').files[0];
-  $('stockfile').value = '';
-  if (!file) return;
-  try {
-    const [head, ...rows] = parseCsv((await file.text()).replace(/^\ufeff/, ''));
-    const si = head.findIndex((h) => h.trim().toLowerCase() === 'sku'), qi = head.findIndex((h) => h.trim().toLowerCase() === 'qty');
-    if (si < 0 || qi < 0) throw new Error('У файлі мають бути колонки sku та qty');
-    const found = new Map();
-    for (const r of rows) {
-      const n = Number(String(r[qi] ?? '').replace(',', '.'));
-      if (r[si] && r[qi] !== '' && Number.isFinite(n)) found.set(skuKey(r[si]), Math.round(n));
-    }
-    const qty = {};
-    for (const p of catalog) if (found.has(skuKey(p.sku))) qty[p.sku] = found.get(skuKey(p.sku));
-    const r = await api('stock', { qty });
-    await loadGoods();
-    $('stockmsg').textContent = 'Оновлено залишки: ' + r.count + ' з ' + catalog.length + ' товарів ✓';
-  } catch (e) { $('stockmsg').textContent = e.message; }
-};
 
 // Фото стискається тут, у браузері: квадрат на білому тлі, як у решти каталогу
 async function squarePhoto(file) {
@@ -438,10 +397,9 @@ function goodRow(p) {
     if (type === 'number') { i.min = 0; i.step = 1; i.inputMode = 'numeric'; } else i.maxLength = 200;
     return i;
   };
-  const name = cell('Назва товару', p.name, 'text'), qty = cell('Кількість', p.qty, 'number');
+  const name = cell('Назва товару', p.name, 'text');
   const old = cell('Стара ціна', p.old || '', 'number'), price = cell('Нова ціна', p.price, 'number');
   name.className = 'gname'; name.title = p.name;
-  if (p.qty === 0) qty.className = 'zero';
   const reset = btn('↺', () => put({ sku: p.sku, reset: true }), 'alt undo');
   reset.title = 'Повернути назву й ціну з каталогу'; reset.setAttribute('aria-label', reset.title);
   reset.hidden = !p.changed;
@@ -449,7 +407,6 @@ function goodRow(p) {
   const edits = () => {
     const d = { sku: p.sku };
     if (name.value.trim() !== base.name) d.name = name.value;
-    if (qty.value !== String(base.qty ?? '') && qty.value !== '') d.qty = Number(qty.value);
     if (Number(price.value) !== base.price || Number(old.value || 0) !== base.old) { d.price = Number(price.value); d.old = Number(old.value || 0); }
     return d;
   };
@@ -469,22 +426,21 @@ function goodRow(p) {
     try {
       const r = await api('price', payload);
       base = { ...base, ...r }; pct.value = '0';
-      name.value = name.title = r.name; qty.value = r.qty ?? ''; old.value = r.old || ''; price.value = r.price; reset.hidden = !r.changed;
-      qty.className = r.qty === 0 ? 'zero' : '';
+      name.value = name.title = r.name; old.value = r.old || ''; price.value = r.price; reset.hidden = !r.changed;
       index();
       save.classList.remove('dirty'); save.classList.add('saved'); save.textContent = '✓';
       msg.textContent = r.old && r.old <= r.price ? 'Знижка не показується' : '';
     } catch (e) { msg.textContent = e.message; }
     save.disabled = reset.disabled = pct.disabled = false;
   }
-  for (const i of [name, qty, old, price]) {
+  for (const i of [name, old, price]) {
     i.onkeydown = (e) => { if (e.key === 'Enter') save.click(); };
     i.oninput = () => { if (i === old || i === price) pct.value = '0'; dirty(); };
   }
   const acts = el('div', '', 'gacts'); const more = btn('✎ Редагувати', () => editProduct(p.sku), 'alt more');
   acts.append(save, reset, more, msg);
   const box = check(picked.has(p.sku), 'Вибрати ' + p.sku, (on) => { tick(p.sku, on); allLabel(); });
-  row.append(box, im, name, el('span', p.sku, 'mono gsku'), qty, old, price, pct, acts);
+  row.append(box, im, name, el('span', p.sku, 'mono gsku'), old, price, pct, acts);
   return row;
 }
 $('gsearch').oninput = findGoods;
