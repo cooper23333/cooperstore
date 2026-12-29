@@ -430,6 +430,9 @@ html body button.fab.bump{animation:bump .45s ease,fabglow 2.2s ease-in-out .45s
 @keyframes fabglow{0%,100%{box-shadow:0 0 14px #2dd4bf,0 0 30px #2dd4bf88,0 8px 20px #0008}50%{box-shadow:0 0 6px #2dd4bf88,0 0 12px #2dd4bf44,0 8px 20px #0008}}
 body.menu button.fab,body:has(#cart.open) button.fab{display:none!important}
 @media(prefers-reduced-motion:reduce){html body button.fab{animation:none;box-shadow:0 0 14px #2dd4bf88}}
+.sale{display:block;margin-top:2px;font-size:.74rem;font-weight:600;color:#ff6b6b;font-variant-numeric:tabular-nums}
+.sale[hidden],.rel .sale{display:none}
+:root[data-theme="light"] .sale{color:#c4161c}
 </style>
 </head>
 <body>
@@ -526,7 +529,17 @@ function varRow(i,choose){
  for(const [j,size] of g){const b=btn(colour?'':size+' GB',()=>{if(j!==i){picked.set(g,j);choose(j)}},'alt'+(j===i?' on':''));b.setAttribute('aria-pressed',j===i);if(colour){const[hex,name]=size.split(' ');b.classList.add('dot');b.style.setProperty('--dot',hex);b.title=name;b.setAttribute('aria-label',name)}row.append(b)}
  return row;
 }
-function price(p){const w=el('span');w.append(el('strong',money(p[2])));if(p[4]>p[2])w.append(el('s',p[4]+' грн','was'));return w}
+// Акція стартує SALE_START і триває від 5 до 7 днів, у кожного артикула свій фіксований строк.
+// Щоб запустити нову акцію, змініть дату старту.
+const SALE_START=Date.parse('2026-12-29T16:30:00+02:00');
+function saleEnd(sku){let h=2166136261;for(const c of String(sku))h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return SALE_START+(5*86400+h%(2*86400))*1000}
+function saleText(end){
+ const t=Math.floor((end-Date.now())/1000);if(t<=0)return '';
+ const two=n=>String(n).padStart(2,'0'),d=Math.floor(t/86400);
+ return (document.documentElement.lang==='ru'?'Акция закончится через ':'Акція закінчиться через ')+(d?d+' д ':'')+two(Math.floor(t/3600)%24)+':'+two(Math.floor(t/60)%60)+':'+two(t%60);
+}
+setInterval(()=>{for(const x of document.querySelectorAll('.sale')){const t=saleText(+x.dataset.end);if(x.textContent!==t)x.textContent=t;x.hidden=!t}},1000);
+function price(p){const w=el('span');w.append(el('strong',money(p[2])));if(p[4]>p[2]){w.append(el('s',p[4]+' грн','was'));const end=saleEnd(p[6]),t=saleText(end);if(t){const x=el('small',t,'sale');x.dataset.end=end;w.append(x)}}return w}
 function shop(){
  const link=(c,sub)=>{const k=btn(c,()=>{cat=cat===c?'Усі':c;shop()},'alt'+(sub?' sub':'')+(c===cat?' on':''));k.dataset.k=c;const h=['Усі',...Object.entries(TREE).flatMap(([s,l])=>[s,...l]),...BRANDS].indexOf(c);k.style.setProperty('--c',['#7c4dff','#1e88ff','#e6458b','#e8781a','#17a05a','#0aa5b5','#a93fe0','#e0343c'][h%8]);if(!BRANDS.includes(c)){k.style.setProperty('font-family','Nunito,sans-serif','important');k.style.fontWeight=700}return k};
  $('tabs').replaceChildren(...Object.entries(TREE).flatMap(([s,list])=>[link(s),...(cat===s||list.includes(cat)?list.map(x=>link(x,true)):[])]),el('h3','Бренди'),...BRANDS.map(b=>link(b,true)));
