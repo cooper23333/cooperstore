@@ -66,8 +66,22 @@ const img = (url) => {
 
 async function page(res, code, title, desc, url) {
   // змінені в адмінпанелі ціни; якщо база не відповідає за 3 с, показуємо ціни з каталогу
-  const prices = await Promise.race([admin.prices().catch(() => ({})), new Promise((r) => setTimeout(r, 3000, {}).unref())]);
-  const head = `<script>window.PRICES=${JSON.stringify(prices).replace(/</g, '\\u003c')};window.PAY_ONLINE=${pay.enabled}</script>
+  const soon = (x) => Promise.race([x.catch(() => ({})), new Promise((r) => setTimeout(r, 3000, {}).unref())]);
+  const [prices, names, media] = await Promise.all([soon(admin.prices()), soon(admin.names()), soon(admin.media())]);
+  // власні фото (номер товару → версія) та описи (артикул → текст) з адмінпанелі
+  const photos = {}, descs = {};
+  SLUGS.forEach((s, i) => {
+    const m = media[admin.skuAt(i)];
+    if (m && m.photo) photos[i] = m.v;
+    if (m && m.desc) descs[admin.skuAt(i)] = m.desc;
+  });
+  const mine = descs[admin.skuAt(SLUGS.indexOf(url.split('/ua/')[1]))];
+  if (mine) desc = mine.replace(/\s+/g, ' ').slice(0, 160);
+  const js = (x) => JSON.stringify(x).replace(/</g, '\\u003c');
+  // назва товару, змінена в адмінпанелі, потрапляє і в заголовок його сторінки
+  const own = names[admin.skuAt(SLUGS.indexOf(url.split('/ua/')[1]))];
+  if (own) title = own + ' — Kontora Systems';
+  const head = `<script>window.PRICES=${JSON.stringify(prices).replace(/</g, '\\u003c')};window.NAMES=${JSON.stringify(names).replace(/</g, '\\u003c')};window.PHOTOS=${js(photos)};window.DESCS=${js(descs)};window.PAY_ONLINE=${pay.enabled}</script>
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${esc(url)}">
@@ -132,6 +146,21 @@ function order(req, res) {
   });
 }
 
+async function photo(res, i) {
+  try {
+    const sku = admin.skuAt(i), m = sku && (await admin.media())[sku];
+    const own = m && m.photo && await admin.store.photo(sku);
+    if (own) {
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-cache' });
+      return res.end(own);
+    }
+  } catch (e) { console.log('Фото: ' + e.message); }
+  const file = path.join(ROOT, 'img', i + '.jpg');
+  if (!fs.existsSync(file)) { res.writeHead(404); return res.end('Not found'); }
+  res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' });
+  fs.createReadStream(file).pipe(res);
+}
+
 // Тіло потрібне байт у байт: підпис monobank рахується саме від нього
 function webhook(req, res) {
   const parts = [];
@@ -175,14 +204,9 @@ http.createServer((req, res) => {
     const urls = ['/', ...Object.keys(SEO).map((k) => '/ua/' + k)].map((u) => `<url><loc>${esc(SITE + u)}</loc></url>`);
     return text(res, 'application/xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join('')}</urlset>`);
   }
-  // фото товарів
+  // фото товарів: змінене в адмінпанелі береться з бази, інакше файл з каталогу
   const img = url.pathname.match(/^\/img\/(\d{1,4})\.jpg$/);
-  if (img) {
-    const file = path.join(ROOT, 'img', img[1] + '.jpg');
-    if (!fs.existsSync(file)) { res.writeHead(404); return res.end('Not found'); }
-    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' });
-    return fs.createReadStream(file).pipe(res);
-  }
+  if (img) return photo(res, Number(img[1]));
   const name = url.pathname.slice(1);
   if (!FILES.has(name) || name === 'img') { res.writeHead(404); return res.end('Not found'); }
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(name)] || 'application/octet-stream' });

@@ -327,8 +327,8 @@ const targets = () => (picked.size ? [...picked] : visibleRows().map((r) => r.da
 function allLabel() {
   const rows = visibleRows(), n = targets().length;
   const kind = picked.size ? 'вибраних' : $('gsearch').value.trim() ? 'знайдених' : 'всіх';
-  $('allname').textContent = 'Підняти на ' + kind + ' (' + n + ')';
-  $('allgo').disabled = !n;
+  $('allname').textContent = 'Ціни на ' + kind + ' (' + n + ')';
+  $('allgo').disabled = $('alldown').disabled = !n;
   $('allclear').hidden = !picked.size;
   $('gall').checked = rows.length > 0 && rows.every((r) => picked.has(r.dataset.sku));
 }
@@ -375,55 +375,116 @@ $('stockfile').onchange = async () => {
   } catch (e) { $('stockmsg').textContent = e.message; }
 };
 
-function goodRow(p) {
-  const row = el('div', '', 'good'), im = el('img'), info = el('div'), msg = el('small');
-  row.dataset.q = (p.sku + ' ' + p.name).toLowerCase();
-  row.dataset.sku = p.sku;
-  im.src = '/img/' + p.i + '.jpg'; im.alt = ''; im.loading = 'lazy';
-  const title = el('p', p.name); title.title = p.name;
-  info.append(title, el('small', 'Артикул: ' + p.sku));
-  const num = (label, value) => {
-    const w = el('label', label), i = el('input');
-    i.type = 'number'; i.min = 0; i.step = 1; i.inputMode = 'numeric'; i.value = value || '';
-    w.append(i); return [w, i];
+// Фото стискається тут, у браузері: квадрат на білому тлі, як у решти каталогу
+async function squarePhoto(file) {
+  const bmp = await createImageBitmap(file);
+  const side = Math.min(1000, Math.max(bmp.width, bmp.height)), k = side * 0.94 / Math.max(bmp.width, bmp.height);
+  const c = el('canvas'); c.width = c.height = side;
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, side, side);
+  g.drawImage(bmp, (side - bmp.width * k) / 2, (side - bmp.height * k) / 2, bmp.width * k, bmp.height * k);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+
+// Вікно «Редагувати товар»: назва, опис, фото
+async function editProduct(sku) {
+  let p;
+  try { p = await api('product?sku=' + encodeURIComponent(sku)); } catch (e) { alert(e.message); return; }
+  const dlg = $('dlg'), err = el('p', '', 'derr');
+  const name = el('input'); name.id = 'e-name'; name.value = p.name; name.maxLength = 200;
+  const desc = el('textarea'); desc.id = 'e-desc'; desc.value = p.desc; desc.rows = 12; desc.maxLength = 10000;
+  const img = el('img', '', 'ephoto'); img.src = '/img/' + p.i + '.jpg'; if (p.v) img.src += '?v=' + p.v; img.alt = 'Фото товару';
+  const file = el('input'); file.type = 'file'; file.accept = 'image/*'; file.hidden = true; file.id = 'e-file';
+  let photo;
+  file.onchange = async () => {
+    if (!file.files[0]) return;
+    try { photo = await squarePhoto(file.files[0]); img.src = photo; err.textContent = ''; }
+    catch (e) { err.textContent = 'Цей файл не відкривається. Виберіть JPG або PNG.'; }
   };
-  const [ow, old] = num('Стара ціна', p.old), [nw, price] = num('Нова ціна', p.price);
+  const label = (text, forId) => { const l = el('label', text); l.htmlFor = forId; return l; };
+  const done = async () => { dlg.close(); await loadGoods(); };
+  const save = btn('Зберегти', async () => {
+    save.disabled = true; err.textContent = '';
+    try {
+      if (name.value.trim() !== p.name) await api('price', { sku, name: name.value });
+      const d = { sku };
+      if (desc.value !== p.desc) d.desc = desc.value;
+      if (photo) d.photo = photo;
+      if (Object.keys(d).length > 1) await api('product', d);
+      await done();
+    } catch (e) { err.textContent = e.message; save.disabled = false; }
+  }, 'ok');
+  const back = btn('Повернути оригінальні фото й опис', async () => {
+    try { await api('product', { sku, reset: true }); await done(); } catch (e) { err.textContent = e.message; }
+  }, 'alt');
+  back.hidden = !p.own;
+  dlg.replaceChildren(
+    el('h2', 'Редагувати товар · ' + p.sku), img, el('br'), btn('Змінити фото', () => file.click(), 'alt'), file,
+    label('Назва товару', 'e-name'), name, label('Опис', 'e-desc'), desc, err,
+    save, ' ', btn('Скасувати', () => dlg.close(), 'alt'), ' ', back,
+  );
+  dlg.showModal();
+}
+
+function goodRow(p) {
+  const row = el('div', '', 'good'), im = el('img'), msg = el('small');
+  let base = { ...p };
+  const index = () => { row.dataset.q = (p.sku + ' ' + base.name).toLowerCase(); };
+  row.dataset.sku = p.sku;
+  index();
+  im.src = '/img/' + p.i + '.jpg'; if (p.v) im.src += '?v=' + p.v; im.alt = ''; im.loading = 'lazy';
+  const cell = (label, value, type) => {
+    const i = el('input');
+    i.type = type; i.value = value ?? ''; i.setAttribute('aria-label', label + ', ' + p.sku);
+    if (type === 'number') { i.min = 0; i.step = 1; i.inputMode = 'numeric'; } else i.maxLength = 200;
+    return i;
+  };
+  const name = cell('Назва товару', p.name, 'text'), qty = cell('Кількість', p.qty, 'number');
+  const old = cell('Стара ціна', p.old || '', 'number'), price = cell('Нова ціна', p.price, 'number');
+  name.className = 'gname'; name.title = p.name;
+  if (p.qty === 0) qty.className = 'zero';
   const reset = btn('↺', () => put({ sku: p.sku, reset: true }), 'alt undo');
-  reset.title = 'Повернути ціну з каталогу'; reset.setAttribute('aria-label', reset.title);
+  reset.title = 'Повернути назву й ціну з каталогу'; reset.setAttribute('aria-label', reset.title);
   reset.hidden = !p.changed;
-  const save = btn('OK', () => put({ sku: p.sku, price: Number(price.value), old: Number(old.value || 0) }), 'round');
-  save.setAttribute('aria-label', 'Зберегти ціну');
-  // Підняти обидві ціни на відсоток. Рахуємо від збережених цін, щоб повторний вибір не накручував двічі.
-  let base = { price: p.price, old: p.old };
-  const pw = el('label', 'Підняти на'), pct = el('select');
-  for (const n of [0, 1, 2, 3, 5]) { const op = el('option', n ? '+' + n + '%' : '—'); op.value = n; pct.append(op); }
-  pw.append(pct);
+  // відправляємо тільки те, що справді змінили
+  const edits = () => {
+    const d = { sku: p.sku };
+    if (name.value.trim() !== base.name) d.name = name.value;
+    if (qty.value !== String(base.qty ?? '') && qty.value !== '') d.qty = Number(qty.value);
+    if (Number(price.value) !== base.price || Number(old.value || 0) !== base.old) { d.price = Number(price.value); d.old = Number(old.value || 0); }
+    return d;
+  };
+  const save = btn('OK', () => put(edits()), 'round');
+  save.setAttribute('aria-label', 'Зберегти');
+  // Підняти або знизити обидві ціни на відсоток. Рахуємо від збережених цін, щоб повторний вибір не накручував двічі.
+  const pct = el('select'); pct.setAttribute('aria-label', 'Змінити на відсоток, ' + p.sku);
+  for (const n of [0, 1, 2, 3, 5, -1, -2, -3, -5]) { const op = el('option', n ? (n > 0 ? '+' : '−') + Math.abs(n) + '%' : '—'); op.value = n; pct.append(op); }
   const dirty = () => { save.classList.remove('saved'); save.classList.add('dirty'); save.textContent = 'OK'; };
   pct.onchange = () => {
     const up = (v) => Math.round(v * (100 + Number(pct.value)) / 100);
     price.value = up(base.price); old.value = base.old ? up(base.old) : '';
-    if (pct.value === '0') { save.classList.remove('dirty'); } else dirty();
+    if (pct.value === '0') save.classList.remove('dirty'); else dirty();
   };
   async function put(payload) {
     save.disabled = reset.disabled = pct.disabled = true; msg.textContent = ''; save.classList.remove('saved');
     try {
       const r = await api('price', payload);
-      base = { price: r.price, old: r.old }; pct.value = '0';
-      old.value = r.old || ''; price.value = r.price; reset.hidden = !r.changed;
+      base = { ...base, ...r }; pct.value = '0';
+      name.value = name.title = r.name; qty.value = r.qty ?? ''; old.value = r.old || ''; price.value = r.price; reset.hidden = !r.changed;
+      qty.className = r.qty === 0 ? 'zero' : '';
+      index();
       save.classList.remove('dirty'); save.classList.add('saved'); save.textContent = '✓';
-      msg.textContent = r.old && r.old <= r.price ? 'Стара не більша за нову, тому знижка не показується.' : '';
+      msg.textContent = r.old && r.old <= r.price ? 'Знижка не показується' : '';
     } catch (e) { msg.textContent = e.message; }
     save.disabled = reset.disabled = pct.disabled = false;
   }
-  for (const i of [old, price]) {
+  for (const i of [name, qty, old, price]) {
     i.onkeydown = (e) => { if (e.key === 'Enter') save.click(); };
-    i.oninput = () => { pct.value = '0'; dirty(); };
+    i.oninput = () => { if (i === old || i === price) pct.value = '0'; dirty(); };
   }
-  const acts = el('div', '', 'gacts'); acts.append(save, reset, msg);
+  const acts = el('div', '', 'gacts'); const more = btn('✎ Редагувати', () => editProduct(p.sku), 'alt more');
+  acts.append(save, reset, more, msg);
   const box = check(picked.has(p.sku), 'Вибрати ' + p.sku, (on) => { tick(p.sku, on); allLabel(); });
-  const stock = el('div', '', 'qty' + (p.qty === null ? ' none' : p.qty > 0 ? '' : ' zero'));
-  stock.append(el('small', 'Склад'), el('b', p.qty === null ? '—' : p.qty + ' шт.'));
-  row.append(box, im, info, stock, ow, nw, pw, acts);
+  row.append(box, im, name, el('span', p.sku, 'mono gsku'), qty, old, price, pct, acts);
   return row;
 }
 $('gsearch').oninput = findGoods;
@@ -431,7 +492,7 @@ $('gsearch').oninput = findGoods;
 // Масова зміна цін: на всіх товарах або тільки на знайдених пошуком
 let undo = null;
 async function applyAll(payload, done) {
-  $('allgo').disabled = $('allundo').disabled = true;
+  $('allgo').disabled = $('alldown').disabled = $('allundo').disabled = true;
   $('allmsg').textContent = 'Зберігаю…';
   try {
     const r = await api('prices', payload);
@@ -440,19 +501,21 @@ async function applyAll(payload, done) {
     $('allmsg').textContent = done + ' (товарів: ' + r.count + ') ✓';
   } catch (e) { $('allmsg').textContent = e.message; await loadGoods(); }
   $('allundo').hidden = !undo;
-  $('allgo').disabled = $('allundo').disabled = false;
+  $('allgo').disabled = $('alldown').disabled = $('allundo').disabled = false;
 }
-$('allgo').onclick = () => {
-  const skus = targets();
-  const percent = Number($('allpct').value), dlg = $('dlg');
+function changeAll(sign) {
+  const skus = targets(), n = Number($('allpct').value), dlg = $('dlg');
+  const verb = sign > 0 ? 'Підняти' : 'Знизити';
   dlg.replaceChildren(
-    el('h2', 'Підняти ціни на ' + percent + '%?'),
+    el('h2', verb + ' ціни на ' + n + '%?'),
     el('p', 'Товарів: ' + skus.length + '. Зміняться і нова, і стара ціна.'),
-    btn('OK', () => { dlg.close(); applyAll({ percent, skus }, 'Ціни піднято'); }, 'ok'), ' ',
+    btn('OK', () => { dlg.close(); applyAll({ percent: sign * n, skus }, sign > 0 ? 'Ціни піднято' : 'Ціни знижено'); }, 'ok'), ' ',
     btn('Скасувати', () => dlg.close(), 'alt'),
   );
   dlg.showModal();
-};
+}
+$('allgo').onclick = () => changeAll(1);
+$('alldown').onclick = () => changeAll(-1);
 $('allundo').onclick = () => applyAll({ restore: undo }, 'Ціни повернуто');
 tab('orders');
 

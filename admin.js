@@ -21,10 +21,10 @@ function send(res, code, data, headers = {}) {
   res.end(JSON.stringify(data));
 }
 
-function body(req) {
+function body(req, limit = 40000) {
   return new Promise((resolve, reject) => {
     let s = '';
-    req.on('data', (d) => { s += d; if (s.length > 40000) { req.destroy(); reject(new Error('big')); } });
+    req.on('data', (d) => { s += d; if (s.length > limit) { req.destroy(); reject(new Error('big')); } });
     req.on('end', () => { try { resolve(JSON.parse(s)); } catch (e) { reject(e); } });
     req.on('error', reject);
   });
@@ -33,24 +33,85 @@ function body(req) {
 // Змінені ціни (артикул → [нова, стара]) тримаються в пам'яті, щоб не питати базу на кожну сторінку
 let cache = null;
 const prices = () => cache || (cache = store.prices().catch((e) => { cache = null; throw e; }));
+// Назви, змінені в адмінпанелі (артикул → назва)
+let nameCache = null;
+const names = () => nameCache || (nameCache = store.names().catch((e) => { nameCache = null; throw e; }));
+const nameOf = (p, ren) => (Object.hasOwn(ren, p.sku) ? ren[p.sku] : p.name);
 const priced = (p, ov) => (Object.hasOwn(ov, p.sku) ? { price: ov[p.sku][0], old: ov[p.sku][1], changed: true } : { price: p.price, old: p.old, changed: false });
 
+// Опис і фото, змінені в адмінпанелі
+let mediaCache = null;
+const media = () => mediaCache || (mediaCache = store.mediaIndex().catch((e) => { mediaCache = null; throw e; }));
+const DESCS = (() => {
+  try {
+    const js = fs.readFileSync(path.join(__dirname, 'public', 'desc.js'), 'utf8');
+    return JSON.parse(js.slice(js.indexOf('{'), js.lastIndexOf('}') + 1));
+  } catch (e) { return {}; }
+})();
+
+async function product(sku, res) {
+  const i = CATALOG.findIndex((x) => x.sku === sku);
+  if (i < 0) return send(res, 404, { error: 'Товар не знайдено' });
+  const [ren, all] = await Promise.all([names(), media()]);
+  const m = all[sku] || {};
+  send(res, 200, { i, sku, name: nameOf(CATALOG[i], ren), desc: m.desc || DESCS[i] || '', v: m.photo ? m.v : 0, own: !!(m.desc || m.photo) });
+}
+
+async function setProduct(d, res) {
+  const i = CATALOG.findIndex((x) => x.sku === str(d.sku, 40));
+  if (i < 0) return send(res, 404, { error: 'Товар не знайдено' });
+  const sku = CATALOG[i].sku, change = {};
+  if (d.reset === true) Object.assign(change, { desc: null, photo: null });
+  else {
+    if (d.desc !== undefined) {
+      const text = str(d.desc, 10000);
+      change.desc = text && text !== String(DESCS[i] || '').trim() ? text : null;
+    }
+    if (d.photo !== undefined) {
+      const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(d.photo));
+      const buf = m && Buffer.from(m[1], 'base64');
+      if (!buf || buf.length > 900000 || buf[0] !== 0xff || buf[1] !== 0xd8) return send(res, 400, { error: 'Не вдалося прийняти фото' });
+      change.photo = buf;
+    }
+  }
+  await store.setMedia(sku, change);
+  mediaCache = null;
+  return product(sku, res);
+}
+
+// Правка одного товару: ціни, назва, кількість. Змінюється тільки те, що надіслано.
 async function setPrice(d, res) {
   const p = CATALOG.find((x) => x.sku === str(d.sku, 40));
   if (!p) return send(res, 404, { error: 'Товар не знайдено' });
-  let value = null;
-  if (d.reset !== true) {
+  const whole = (n) => Number.isInteger(n) && n >= 0 && n <= 1000000;
+  const name = d.name === undefined ? undefined : str(d.name, 200);
+  const qty = d.qty === undefined ? undefined : Number(d.qty);
+  let value;
+  if (name === '') return send(res, 400, { error: 'Назва не може бути порожньою' });
+  if (qty !== undefined && !whole(qty)) return send(res, 400, { error: 'Кількість має бути цілим числом' });
+  if (d.price !== undefined) {
     const price = Number(d.price), old = Number(d.old || 0);
-    const ok = (n) => Number.isInteger(n) && n >= 0 && n <= 1000000;
-    if (!ok(price) || price < 1 || !ok(old)) return send(res, 400, { error: 'Ціна має бути цілим числом гривень, нова — більше нуля' });
+    if (!whole(price) || price < 1 || !whole(old)) return send(res, 400, { error: 'Ціна має бути цілим числом гривень, нова — більше нуля' });
     value = [price, old];
   }
-  await store.setPrice(p.sku, value);
-  cache = null;
-  send(res, 200, { ok: true, ...priced(p, await prices()) });
+  if (d.reset === true) value = null;
+  if (value !== undefined) { await store.setPrice(p.sku, value); cache = null; }
+  if (name !== undefined || d.reset === true) {
+    const ren = { ...(await names()) };
+    if (d.reset === true || name === p.name) delete ren[p.sku]; else ren[p.sku] = name;
+    await store.setNames(ren);
+    nameCache = null;
+  }
+  if (qty !== undefined) {
+    const stock = (await store.stock()) || { at: null, qty: {} };
+    await store.setStock({ at: stock.at, qty: { ...stock.qty, [p.sku]: qty } });
+  }
+  const [ov, ren, stock] = await Promise.all([prices(), names(), store.stock()]);
+  const c = priced(p, ov);
+  send(res, 200, { ok: true, ...c, name: nameOf(p, ren), qty: stock && Object.hasOwn(stock.qty, p.sku) ? stock.qty[p.sku] : null, changed: c.changed || Object.hasOwn(ren, p.sku) });
 }
 
-// Підняти обидві ціни одразу на багатьох товарах. Відповідь містить попередні значення, щоб можна було скасувати.
+// Підняти або знизити обидві ціни одразу на багатьох товарах. Відповідь містить попередні значення, щоб можна було скасувати.
 async function bulkPrices(d, res) {
   const now = await prices();
   const before = {}, next = [];
@@ -60,9 +121,9 @@ async function bulkPrices(d, res) {
       if (ok && CATALOG.some((p) => p.sku === sku)) next.push([sku, v && [v[0], v[1]]]);
     }
   } else {
-    if (![1, 2, 3, 5].includes(d.percent) || !Array.isArray(d.skus)) return send(res, 400, { error: 'Виберіть відсоток' });
+    if (![1, 2, 3, 5].includes(Math.abs(d.percent)) || !Array.isArray(d.skus)) return send(res, 400, { error: 'Виберіть відсоток' });
     const wanted = new Set(d.skus);
-    const up = (n) => Math.min(1000000, Math.round(n * (100 + d.percent) / 100));
+    const up = (n) => (n ? Math.max(1, Math.min(1000000, Math.round(n * (100 + d.percent) / 100))) : 0);
     for (const p of CATALOG.filter((x) => wanted.has(x.sku))) {
       const c = priced(p, now);
       before[p.sku] = c.changed ? [c.price, c.old] : null;
@@ -90,7 +151,7 @@ async function setStock(d, res) {
 }
 
 // Товари замовлення: назва й ціна беруться з каталогу, а не з браузера покупця
-function items(list, allowPrice, ov) {
+function items(list, allowPrice, ov, ren) {
   const out = [];
   for (const x of Array.isArray(list) ? list.slice(0, 60) : []) {
     const sku = str(x.sku, 40);
@@ -99,7 +160,7 @@ function items(list, allowPrice, ov) {
     const p = CATALOG[i];
     const price = allowPrice && Number.isFinite(Number(x.price)) && x.price !== '' && x.price != null
       ? Math.max(0, Math.round(Number(x.price))) : (p ? priced(p, ov).price : 0);
-    if (p) out.push({ i, sku, name: p.name, price, qty });
+    if (p) out.push({ i, sku, name: nameOf(p, ren), price, qty });
     else if (allowPrice && x.name) out.push({ i: null, sku, name: str(x.name), price, qty });
   }
   return out;
@@ -116,7 +177,7 @@ function fields(d) {
 const total = (list) => list.reduce((s, x) => s + x.price * x.qty, 0);
 
 async function addOrder(d, text) {
-  const list = items(d.items, false, await prices());
+  const list = items(d.items, false, await prices(), await names());
   return store.add({
     createdAt: new Date().toISOString(), status: 'new', ...fields(d), items: list, total: total(list),
     text, ttn: '', note: '', token: crypto.randomBytes(12).toString('hex'),
@@ -174,7 +235,7 @@ async function update(d, res) {
   if (d.packed !== undefined) o.packed = d.packed === true;
   if (d.edit) {
     Object.assign(o, fields(d.edit));
-    o.items = items(d.edit.items, true, await prices());
+    o.items = items(d.edit.items, true, await prices(), await names());
     o.total = total(o.items);
   }
   o.updatedAt = new Date().toISOString();
@@ -204,14 +265,17 @@ async function handle(req, res, url) {
       return send(res, 200, { online: pay.enabled, orders: orders.map(({ token, ...o }) => o), visits, storage: store.kind, sold: [...SOLD] });
     }
     if (p === '/admin/api/catalog') {
-      const [ov, stock] = await Promise.all([prices(), store.stock()]);
+      const [ov, stock, ren, med] = await Promise.all([prices(), store.stock(), names(), media()]);
       const qty = (sku) => (stock && Object.hasOwn(stock.qty, sku) ? stock.qty[sku] : null);
-      return send(res, 200, CATALOG.map((x, i) => ({ i, sku: x.sku, name: x.name, ...priced(x, ov), qty: qty(x.sku), stockAt: stock && stock.at })));
+      return send(res, 200, CATALOG.map((x, i) => ({ i, sku: x.sku, name: nameOf(x, ren), ...priced(x, ov), changed: priced(x, ov).changed || Object.hasOwn(ren, x.sku), qty: qty(x.sku), stockAt: stock && stock.at, v: med[x.sku] && med[x.sku].photo ? med[x.sku].v : 0 })));
     }
     if (p === '/admin/api/testpay' && req.method === 'POST') {
       if (!pay.enabled) return send(res, 400, { error: 'Спочатку додайте в Render змінну MONO_TOKEN' });
       const site = (process.env.SITE_URL || process.env.RENDER_EXTERNAL_URL || 'https://cooperstore.onrender.com').replace(/\/$/, '');
       try { return send(res, 200, { url: await pay.test(site) }); } catch (e) { return send(res, 502, { error: e.message }); }
+    }
+    if (p === '/admin/api/product') {
+      return req.method === 'POST' ? await setProduct(await body(req, 1500000), res) : await product(str(url.searchParams.get('sku'), 40), res);
     }
     if (p === '/admin/api/stock' && req.method === 'POST') return await setStock(await body(req), res);
     if (p === '/admin/api/prices' && req.method === 'POST') return await bulkPrices(await body(req), res);
@@ -224,4 +288,6 @@ async function handle(req, res, url) {
   }
 }
 
-module.exports = { handle, addOrder, statuses, store, prices };
+const skuAt = (i) => CATALOG[i] && CATALOG[i].sku;
+
+module.exports = { handle, addOrder, statuses, store, prices, names, skuAt, media };

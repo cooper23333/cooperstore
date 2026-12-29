@@ -601,6 +601,8 @@ P.forEach((p,i)=>{
   while(BYSLUG.has(s))s+='-'+i;
   SLUG[i]=s;BYSLUG.set(s,i);
 });
+// назви, змінені в адмінпанелі (після побудови адрес, щоб посилання на товари не мінялися)
+for(const p of P){const n=(window.NAMES||{})[p[6]];if(n)p[0]=p[5]=String(n).replace(/[<>]/g,'')}
 // На власному сайті адреса /ua/назва, у попередньому перегляді #p/назва
 const PRETTY=location.protocol.startsWith('http')&&!/claude/.test(location.hostname);
 function productSlug(){
@@ -1015,11 +1017,11 @@ function product(){
 addEventListener('hashchange',()=>{product();if(!prod.hidden)scrollTo(0,0)});
 addEventListener('popstate',()=>{product();if(!prod.hidden)scrollTo(0,0)});
 product();
-function addDesc(d){Object.assign(DESC,d);product()}
+function addDesc(d){Object.assign(DESC,d);P.forEach((p,i)=>{const own=(window.DESCS||{})[p[6]];if(own)DESC[i]=own});product()}
 product();
 {const t=el('script');t.src='/desc.js';document.body.append(t)}
 function addPhotos(d){for(const k in d)P[k][3]='<img src="'+d[k]+'" alt="" loading="lazy">';shop();basket();product();history_();window.homePhotos&&homePhotos()}
-addPhotos(Object.fromEntries(P.map((_,i)=>[i,'/img/'+i+'.jpg?v=2'])));
+addPhotos(Object.fromEntries(P.map((_,i)=>[i,'/img/'+i+'.jpg?v='+((window.PHOTOS||{})[i]||2)])));
 
 // Меню категорій на телефоні
 {const burger=btn('',()=>{

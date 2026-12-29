@@ -21,6 +21,18 @@ function fileStore() {
     async visit() { const d = today(); db.visits[d] = (db.visits[d] || 0) + 1; save(); },
     async visits() { return db.visits; },
     async prices() { return { ...db.prices }; },
+    async mediaIndex() { return Object.fromEntries(Object.entries(db.media || {}).map(([k, m]) => [k, { v: m.v, desc: m.desc, photo: !!m.photo }])); },
+    async photo(sku) { const m = (db.media || {})[sku]; return m && m.photo ? Buffer.from(m.photo, 'base64') : null; },
+    async setMedia(sku, d) {
+      db.media = db.media || {};
+      const m = { ...db.media[sku], v: Date.now() };
+      if (d.desc !== undefined) m.desc = d.desc;
+      if (d.photo !== undefined) m.photo = d.photo && d.photo.toString('base64');
+      if (m.desc || m.photo) db.media[sku] = m; else delete db.media[sku];
+      save();
+    },
+    async names() { return db.names || {}; },
+    async setNames(v) { db.names = v; save(); },
     async stock() { return db.stock || null; },
     async setStock(v) { db.stock = v; save(); },
     async putPayment(p) { db.payments = db.payments || {}; db.payments[p.invoiceId] = p; save(); },
@@ -40,6 +52,7 @@ function pgStore() {
       CREATE TABLE IF NOT EXISTS orders (id int PRIMARY KEY DEFAULT nextval('order_no'), data jsonb NOT NULL);
       CREATE TABLE IF NOT EXISTS visits (day date PRIMARY KEY, n int NOT NULL);
       CREATE TABLE IF NOT EXISTS prices (sku text PRIMARY KEY, price int NOT NULL, old int NOT NULL);
+      CREATE TABLE IF NOT EXISTS media (sku text PRIMARY KEY, descr text, photo bytea, v bigint NOT NULL);
       CREATE TABLE IF NOT EXISTS meta (key text PRIMARY KEY, data jsonb NOT NULL);
       CREATE TABLE IF NOT EXISTS payments (invoice_id text PRIMARY KEY, order_id int, status text NOT NULL,
         amount int NOT NULL, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL, key text NOT NULL);`)
@@ -58,6 +71,18 @@ function pgStore() {
     async visit() { await q('INSERT INTO visits (day, n) VALUES ($1, 1) ON CONFLICT (day) DO UPDATE SET n = visits.n + 1', [today()]); },
     async visits() { return Object.fromEntries((await q("SELECT to_char(day,'YYYY-MM-DD') d, n FROM visits")).map((r) => [r.d, r.n])); },
     async prices() { return Object.fromEntries((await q('SELECT sku, price, old FROM prices')).map((r) => [r.sku, [r.price, r.old]])); },
+    async mediaIndex() {
+      return Object.fromEntries((await q('SELECT sku, descr, v, photo IS NOT NULL AS photo FROM media')).map((r) => [r.sku, { v: Number(r.v), desc: r.descr, photo: r.photo }]));
+    },
+    async photo(sku) { const [r] = await q('SELECT photo FROM media WHERE sku=$1', [sku]); return (r && r.photo) || null; },
+    async setMedia(sku, d) {
+      await q('INSERT INTO media (sku, v) VALUES ($1, $2) ON CONFLICT (sku) DO UPDATE SET v=$2', [sku, Date.now()]);
+      if (d.desc !== undefined) await q('UPDATE media SET descr=$2 WHERE sku=$1', [sku, d.desc]);
+      if (d.photo !== undefined) await q('UPDATE media SET photo=$2 WHERE sku=$1', [sku, d.photo]);
+      await q('DELETE FROM media WHERE sku=$1 AND descr IS NULL AND photo IS NULL', [sku]);
+    },
+    async names() { const [r] = await q("SELECT data FROM meta WHERE key='names'"); return r ? r.data : {}; },
+    async setNames(v) { await q("INSERT INTO meta (key, data) VALUES ('names', $1) ON CONFLICT (key) DO UPDATE SET data=$1", [v]); },
     async stock() { const [r] = await q("SELECT data FROM meta WHERE key='stock'"); return r ? r.data : null; },
     async setStock(v) { await q("INSERT INTO meta (key, data) VALUES ('stock', $1) ON CONFLICT (key) DO UPDATE SET data=$1", [v]); },
     async putPayment(p) {
