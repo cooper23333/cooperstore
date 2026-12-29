@@ -117,8 +117,16 @@ http.createServer((req, res) => {
     const urls = ['/', ...Object.keys(SEO).map((k) => '/ua/' + k)].map((u) => `<url><loc>${esc(SITE + u)}</loc></url>`);
     return text(res, 'application/xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join('')}</urlset>`);
   }
+  // фото товарів
+  const img = url.pathname.match(/^\/img\/(\d{1,4})\.jpg$/);
+  if (img) {
+    const file = path.join(ROOT, 'img', img[1] + '.jpg');
+    if (!fs.existsSync(file)) { res.writeHead(404); return res.end('Not found'); }
+    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' });
+    return fs.createReadStream(file).pipe(res);
+  }
   const name = url.pathname.slice(1);
-  if (!FILES.has(name)) { res.writeHead(404); return res.end('Not found'); }
+  if (!FILES.has(name) || name === 'img') { res.writeHead(404); return res.end('Not found'); }
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(name)] || 'application/octet-stream' });
   fs.createReadStream(path.join(ROOT, name)).pipe(res);
 }).listen(process.env.PORT || 3000);

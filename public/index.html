@@ -355,6 +355,20 @@ html body #me .cabset input{width:100%;max-width:none;box-sizing:border-box}
 .ostat span.on{opacity:1;background:#14b8a6;border-color:#14b8a6;color:#04211d;font-weight:700}
 .ostat span.wait{opacity:1;border-color:#f0b429;color:#f0b429}
 @media(max-width:760px){.cabgrid{grid-template-columns:1fr;gap:8px}#hist .order{grid-template-columns:1fr auto}.order time{grid-column:1}.ogoods{grid-column:1/-1;order:2}.order strong{grid-column:2;grid-row:1;justify-self:end}.ostat{grid-column:1/-1;order:3;justify-content:flex-start}}
+html body #prod .desc{max-width:none;width:100%}
+html body #prod .ptop .big{width:85%;justify-self:center;align-self:start;margin-left:auto;margin-right:auto}
+.order time small{display:block;font-size:.85rem}
+html body button.fab{display:none}
+@media(max-width:760px){
+html body button.fab{display:flex;align-items:center;justify-content:center;position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:45;width:60px;height:60px;padding:0;margin:0;border-radius:50%;color:#fff;border:1px solid #ffffff66;background:linear-gradient(135deg,#7c5cffee,#14b8a6ee);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:inset 0 1px 1px #ffffff99,0 10px 26px #000a}
+.fab svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.fab b{position:absolute;top:-4px;right:-4px;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:99px;background:#e0242b;color:#fff;font-size:.75rem;line-height:22px}
+.fab b[hidden]{display:none}
+.fab.bump{animation:bump .45s ease}
+body.menu button.fab,body:has(#cart.open) button.fab{display:none}
+footer{padding-bottom:90px}
+}
+@keyframes bump{40%{transform:scale(1.18)}}
 </style>
 </head>
 <body>
@@ -576,7 +590,7 @@ function checkout(lines,sum){
   if(!/^\+380\d{9}$/.test(inputs[2].value.replace(/[\s()-]/g,''))){err.textContent='Введіть телефон у форматі +380XXXXXXXXX.';return}
   if(inputs.slice(0,5).some(i=>!i.value.trim())||!way||!pay){err.textContent='Заповніть усі поля та оберіть доставку й оплату.';return}
   F.forEach(([k],n)=>{me[k]=inputs[n].value.trim();$(k).value=me[k]});
-  me.orders=[new Date().toLocaleDateString('uk-UA')+': '+lines.join('\n')+'. Разом '+money(sum),...me.orders.slice(0,9)];store();
+  me.orders=[new Date().toLocaleDateString('uk-UA')+' '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})+': '+lines.join('\n')+'. Разом '+money(sum),...me.orders.slice(0,9)];store();
   orderDone('Замовлення:\n'+lines.join('\n')+'\nРазом: '+money(sum)+'\n'+[me.surname,me.name,me.middle].filter(Boolean).join(' ')+', '+me.phone+'\n'+way+', '+me.addr+', '+me.post+'\nОплата: '+pay,lines,way,pays.querySelector('.on svg'),pay,sum);
  });
  ok.classList.add('confirm');
@@ -608,7 +622,8 @@ function history_(){
   }
   const sent=(me.sent||[]).includes(o),st=el('div','','ostat');
   if(sent)st.append(...STAGES.map((x,n)=>el('span',x,n===0?'on':'')));else st.append(el('span','Не надіслано продавцю','wait'));
-  row.append(el('time',head.slice(0,cut)),goods,el('strong',total),st);
+  const [day,hour]=head.slice(0,cut).split(' '),when=el('time',day);if(hour)when.append(el('small',hour));
+  row.append(when,goods,el('strong',total),st);
   return row}));
 }
 addEventListener('hashchange',()=>history_());
@@ -755,7 +770,7 @@ function product(){
  wasProd=true;const i=at,top=el('div','','ptop'),info=el('div');
  const pick=buyRow(i);info.append(el('h2',p[0]),el('p','Артикул: '+p[6],'sku'),price(p),pick,btn('Купити зараз',()=>{const q=pick.qty();checkout([p[0]+' [арт. '+p[6]+'] × '+q+(p[2]?' = '+q*p[2]+' грн':'')],q*p[2])},'buy'));
  top.append(Object.assign(el('div','','big'),{innerHTML:p[3]}),info);
- prod.replaceChildren(btn('Назад до магазину',()=>{location.hash='shop'},'alt'),top,el('h3','Опис'),el('p',i in DESC?DESC[i]||'У файлі з Prom для цього товару немає опису.':'Завантажуємо опис…','desc'));
+ prod.replaceChildren(btn('Назад до магазину',()=>{location.hash='shop'},'alt'),top,el('h3','Опис'),el('p',i in DESC?DESC[i]?DESC[i].replace(/\n\s*\n(?=\s*[•✔✅\-–])/g,'\n'):'У файлі з Prom для цього товару немає опису.':'Завантажуємо опис…','desc'));
  info.append(el('h3','Рекомендовані супутні товари','relh'),relatedBlock(i));
 }
 addEventListener('hashchange',()=>{product();if(!prod.hidden)scrollTo(0,0)});
@@ -765,7 +780,7 @@ function addDesc(d){Object.assign(DESC,d);product()}
 product();
 {const t=el('script');t.src='/desc.js';document.body.append(t)}
 function addPhotos(d){for(const k in d)P[k][3]='<img src="'+d[k]+'" alt="" loading="lazy">';shop();basket();product();history_()}
-for(let n=1;n<=6;n++){const t=el('script');t.src='/photos'+n+'.js';t.async=false;document.body.append(t)}
+addPhotos(Object.fromEntries(P.map((_,i)=>[i,'/img/'+i+'.jpg'])));
 
 // Меню категорій на телефоні
 {const burger=btn('',()=>{
@@ -788,6 +803,14 @@ for(let n=1;n<=6;n++){const t=el('script');t.src='/photos'+n+'.js';t.async=false
  const moved=[];for(let n=set;n&&n!==ord;n=n.nextElementSibling)moved.push(n);right.append(...moved);
  const title=me_.querySelector('h2'),rest=[];for(let n=title.nextElementSibling;n&&n!==ord;n=n.nextElementSibling)rest.push(n);left.append(...rest);
  const at=title.previousElementSibling;left.prepend(title);grid.append(left,right);if(at)at.after(grid);else me_.prepend(grid);history_();}
+
+// Кошик унизу справа на телефоні
+{const fab=btn('',()=>drawer.classList.add('open'),'fab'),badge=el('b');
+ fab.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20.5" r="1.3"/><circle cx="17" cy="20.5" r="1.3"/></svg>';
+ fab.append(badge);document.body.append(fab);
+ const sync=()=>{const n=Object.values(cart).reduce((a,q)=>a+q,0),grew=n>+badge.textContent;badge.textContent=n;badge.hidden=!n;fab.setAttribute('aria-label','Кошик: '+n);
+  if(grew){fab.classList.remove('bump');void fab.offsetWidth;fab.classList.add('bump')}};
+ new MutationObserver(sync).observe($('toCart'),{childList:true,characterData:true,subtree:true});sync();}
 </script>
 </body>
 </html>
