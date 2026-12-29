@@ -1111,16 +1111,33 @@ qi.addEventListener('keydown',e=>{if(e.key==='Enter')toResults()});
 qi.addEventListener('search',toResults);
 let ac,out,musicTimer,raf;
 const hz=m=>440*2**((m-69)/12);
-// Jingle Bells (J. Pierpont, 1857, public domain): [midi note, beats]
-const A=[[76,1],[76,1],[76,2],[76,1],[76,1],[76,2],[76,1],[79,1],[72,1.5],[74,.5],[76,4],[77,1],[77,1],[77,1.5],[77,.5],[77,1],[76,1],[76,1],[76,.5],[76,.5]];
-const TUNE=[...A,[76,1],[74,1],[74,1],[76,1],[74,2],[79,2],...A,[79,1],[79,1],[77,1],[74,1],[72,4]];
-const BASS=[48,48,48,48,53,48,50,43,48,48,48,48,53,48,43,48],BEAT=.27;
+// Старі новорічні мелодії (суспільне надбання): [нота MIDI, долі]; bass — основа кожного такту
+const JA=[[76,1],[76,1],[76,2],[76,1],[76,1],[76,2],[76,1],[79,1],[72,1.5],[74,.5],[76,4],[77,1],[77,1],[77,1.5],[77,.5],[77,1],[76,1],[76,1],[76,.5],[76,.5]];
+const DA=[[79,1.5],[77,.5],[76,1],[74,1],[72,1],[74,1],[76,1],[72,1],[74,.5],[76,.5],[77,.5],[74,.5],[76,1.5],[74,.5],[72,1],[71,1],[72,2]];
+const TA=[[72,.75],[72,.25],[72,1.5],[74,.5],[76,.75],[76,.25],[76,2],[76,.5],[74,.5],[76,1],[77,1],[71,1],[74,1],[72,1]];
+const SH=[[70,1],[69,.5],[70,.5],[67,1]],times=(a,n)=>Array.from({length:n},()=>a).flat();
+const TUNES=[
+ {name:'Щедрик',beat:.34,bar:3,bass:times([55,53,51,50],4),m:[...times(SH,8),...times(SH.map(([m,d])=>[m+12,d]),4),...times(SH,4)]},
+ {name:'Тиха ніч',beat:.5,bar:3,bass:[48,48,48,48,43,43,48,48,53,53,48,48,53,53,48,48,43,43,48,48,48,43,48,48],
+  m:[[67,1.5],[69,.5],[67,1],[64,3],[67,1.5],[69,.5],[67,1],[64,3],[74,2],[74,1],[71,3],[72,2],[72,1],[67,3],[69,2],[69,1],[72,1.5],[71,.5],[69,1],[67,1.5],[69,.5],[67,1],[64,3],[69,2],[69,1],[72,1.5],[71,.5],[69,1],[67,1.5],[69,.5],[67,1],[64,3],[74,2],[74,1],[77,1.5],[74,.5],[71,1],[72,3],[76,3],[72,1],[67,1],[64,1],[67,1.5],[65,.5],[62,1],[60,6]]},
+ {name:'Jingle Bells',beat:.3,bar:4,bass:[48,48,48,48,53,48,50,43,48,48,48,48,53,48,43,48],m:[...JA,[76,1],[74,1],[74,1],[76,1],[74,2],[79,2],...JA,[79,1],[79,1],[77,1],[74,1],[72,4]]},
+ {name:'Веселого Різдва',beat:.36,bar:3,pick:1,bass:[43,48,45,50,47,48,50,43],m:[[62,1],[67,1],[67,.5],[69,.5],[67,.5],[66,.5],[64,1],[64,1],[64,1],[69,1],[69,.5],[71,.5],[69,.5],[67,.5],[66,1],[62,1],[62,1],[71,1],[71,.5],[72,.5],[71,.5],[69,.5],[67,1],[64,1],[62,.5],[62,.5],[64,1],[69,1],[66,1],[67,3]]},
+ {name:'Ялинонько',beat:.45,bar:3,pick:1,bass:[48,48,43,48,48,53,43,48,48,48,43,48],
+  m:[[67,1],...TA,[79,.5],[79,.5],[76,.5],[81,1.5],[79,.75],[79,.25],[79,1],[77,1],[77,.5],[77,.5],[74,.5],[79,1.5],[77,.75],[77,.25],[77,1],[76,1],...TA.slice(0,-1),[72,3]]},
+ {name:'Deck the Halls',beat:.34,bar:4,bass:[48,48,43,48,48,48,43,48,43,48,48,43,48,48,43,48],
+  m:[...DA,...DA,[74,1.5],[76,.5],[77,1],[74,1],[76,1.5],[77,.5],[79,1],[74,1],[76,.5],[78,.5],[79,1],[81,.5],[83,.5],[84,1],[83,1],[81,1],[79,2],...DA]},
+];
+let tune=Math.random()*TUNES.length|0;
 function note(f,at,len,vol,type){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vol,at+.02);g.gain.exponentialRampToValueAtTime(.001,at+len);o.connect(g);g.connect(out);o.start(at);o.stop(at+len)}
-function song(){let t=ac.currentTime+.1,b=0;for(const [m,d] of TUNE){const at=t+b*BEAT;note(hz(m),at,d*BEAT+.25,.12,'triangle');note(hz(m+12),at,d*BEAT+.4,.035,'sine');b+=d}
- BASS.forEach((m,k)=>{for(let i=0;i<4;i++)note(hz(i%2?m+7:m),t+(k*4+i)*BEAT,BEAT,.07,'sine')});musicTimer=setTimeout(song,(b+2)*BEAT*1000)}
+function song(){const T=TUNES[tune],B=T.beat,t=ac.currentTime+.1;let b=0;
+ // мелодія м’якими «дзвіночками», під нею тихий перебір акорду
+ for(const [m,d] of T.m){const at=t+b*B;note(hz(m),at,d*B+.5,.1,'triangle');note(hz(m+12),at,d*B+.8,.03,'sine');b+=d}
+ T.bass.forEach((m,k)=>{for(let i=0;i<T.bar;i++){const at=(T.pick||0)+k*T.bar+i;if(at<b)note(hz(m+[0,7,12,7][i%4]),t+at*B,B*1.6,.05,'sine')}});
+ musicTimer=setTimeout(song,(b+3)*B*1000)}
 const player=el('div','','player'),eq=el('canvas'),music=btn('▶',()=>{
  if(ac){clearTimeout(musicTimer);cancelAnimationFrame(raf);ac.close();ac=null;music.classList.remove('on');music.ariaLabel='Увімкнути музику';draw();return}
  const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+ tune=(tune+1)%TUNES.length;music.title=TUNES[tune].name;
  ac=new C();out=ac.createAnalyser();out.fftSize=128;out.smoothingTimeConstant=.75;out.connect(ac.destination);song();music.classList.add('on');music.ariaLabel='Зупинити музику';draw();
 },'music');
 // Плавні хвилі: висота не стрибає за звуком, а м’яко доганяє його
