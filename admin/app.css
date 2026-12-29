@@ -153,7 +153,7 @@ dialog label{display:block;font-size:.8rem;color:var(--muted);margin-top:8px}
 .prow.over{opacity:.5}.prow small{color:var(--muted);overflow-wrap:anywhere}
 @media(max-width:860px){#pform{grid-template-columns:1fr 1fr}#pform .wide,#pform button{grid-column:1/-1}.prow{grid-template-columns:1fr auto 1fr}.prow small{grid-column:1/-1}}
 #bform{display:grid;gap:10px;max-width:520px}#bform label{font-size:.75rem;color:var(--muted)}
-.bdates{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bgroup{display:grid;grid-template-columns:1fr 1fr 40px;gap:8px;align-items:end;margin-bottom:6px}.bgroup button{height:40px;padding:0}
+.bdates{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bgroup{display:grid;grid-template-columns:1fr 1fr 40px;gap:8px;align-items:end;margin-bottom:8px;padding:10px;border:1px solid var(--line);border-radius:14px}.bgroup .wide{grid-column:1/-1}.bgroup [hidden]{display:none}#bform .bgroup label.tick[class]{margin:0}.bgroup button{height:40px;padding:0}
 #bform label.tick{display:flex;gap:8px;align-items:center;color:var(--text);font-size:.86rem;margin:0}#bx-sum{margin:0;font-weight:600}
 .camp{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px;display:grid;gap:8px;justify-items:start}.camp.over{opacity:.55}
 .ctop{display:flex;gap:10px;align-items:center}.cnums{display:flex;flex-wrap:wrap;gap:8px}.cnums div{border:1px solid var(--line);border-radius:11px;padding:6px 12px}

@@ -219,7 +219,7 @@ function orderRow(o) {
   const phone = el('a', o.customer.phone || '—', 'mono phone'); if (o.customer.phone) phone.href = 'tel:' + o.customer.phone.replace(/[^\d+]/g, '');
   td('client', open(el('span', fio(o.customer) || 'після підтвердження', 'name' + (fio(o.customer) ? '' : ' dim'))), phone);
 
-  td('sum', amount(o.total), ...(o.discount ? [el('small', (o.promo ? o.promo : 'подарунок') + ' −' + o.discount + '%')] : []));
+  td('sum', amount(o.total), ...(o.discount ? [el('small', (o.promo ? o.promo : 'подарунок') + ' −' + o.discount + '%')] : []), ...(o.gift ? [el('small', '🎁 ' + o.gift)] : []));
   td('sku', ...(o.items.length ? o.items.map((x) => el('span', x.sku + (x.qty > 1 ? ' × ' + x.qty : ''), 'mono art')) : [el('span', '—', 'dim')]));
 
   const paid = o.payStatus === 'success';
@@ -280,7 +280,7 @@ function print(orders) {
     ul.append(...o.items.map((x) => el('li', x.name + ' · арт. ' + x.sku + ' · ' + x.qty + ' × ' + money(x.price))));
     s.append(el('h2', 'Kontora Systems · замовлення № ' + o.id), el('p', when(o.createdAt)),
       el('p', fio(o.customer) + ', ' + o.customer.phone), el('p', [o.delivery.way, o.delivery.city, o.delivery.post].filter(Boolean).join(', ')),
-      el('p', 'Оплата: ' + (o.pay || '—')), ...(o.ttn ? [el('p', 'ТТН: ' + o.ttn)] : []), ul, el('p', 'Разом: ' + money(o.total) + (o.discount ? ' (зі знижкою ' + o.discount + '%)' : '')));
+      el('p', 'Оплата: ' + (o.pay || '—')), ...(o.ttn ? [el('p', 'ТТН: ' + o.ttn)] : []), ul, ...(o.gift ? [el('p', 'Покласти подарунок: ' + o.gift)] : []), el('p', 'Разом: ' + money(o.total) + (o.discount ? ' (зі знижкою ' + o.discount + '%)' : '')));
     return s;
   }));
   window.print();
@@ -380,9 +380,22 @@ function boxRow(count, percent) {
     const l = el('label', title), i = el('input', '', cls);
     i.type = 'number'; i.min = 1; i.max = max; i.value = value; i.required = true; i.oninput = boxSum; l.append(i); return l;
   };
+  // що в коробці: знижка у відсотках або свій напис
+  const kind = el('select', '', 'bx-kind');
+  for (const [v, t] of [['pct', 'Знижка, %'], ['text', 'Свій подарунок']]) { const o = el('option', t); o.value = v; kind.append(o); }
+  const kl = el('label', 'Що в коробці'); kl.append(kind);
+  const tl = el('label', 'Ваш напис', 'wide'), text = el('input', '', 'bx-text');
+  text.maxLength = 120; text.placeholder = 'напр. Безкоштовна доставка'; tl.append(text); tl.hidden = true;
+  const nl = el('label', '', 'tick wide'), next = el('input', '', 'bx-next');
+  next.type = 'checkbox'; nl.append(next, 'Спрацює на наступну покупку');
   const del = btn('✕', () => { if ($('bgroups').children.length > 1) { row.remove(); boxSum(); } }, 'alt');
   del.title = 'Прибрати';
-  row.append(field('Скільки коробок', 'bx-count', count, 2000), field('Знижка в кожній, %', 'bx-pct', percent, 50), del);
+  const pl = field('Знижка, %', 'bx-pct', percent, 50);
+  kind.onchange = () => {
+    const own = kind.value === 'text';
+    tl.hidden = !own; pl.hidden = own; text.required = own; pl.querySelector('input').required = !own;
+  };
+  row.append(field('Скільки коробок', 'bx-count', count, 2000), kl, del, pl, tl, nl);
   $('bgroups').append(row);
   boxSum();
 }
@@ -392,7 +405,10 @@ $('bx-from').value = new Date().toLocaleDateString('en-CA');
 $('bx-to').value = new Date(Date.now() + 13 * 864e5).toLocaleDateString('en-CA');
 $('bform').onsubmit = async (e) => {
   e.preventDefault();
-  const groups = [...$('bgroups').children].map((r) => ({ count: Number(r.querySelector('.bx-count').value), percent: Number(r.querySelector('.bx-pct').value) }));
+  const groups = [...$('bgroups').children].map((r) => {
+    const own = r.querySelector('.bx-kind').value === 'text';
+    return { count: Number(r.querySelector('.bx-count').value), percent: own ? 0 : Number(r.querySelector('.bx-pct').value), label: own ? r.querySelector('.bx-text').value.trim() : '', next: r.querySelector('.bx-next').checked };
+  });
   try {
     const r = await api('campaign', { from: $('bx-from').value, to: $('bx-to').value, groups, spread: $('bx-spread').checked, newOnly: $('bx-new').checked });
     $('bx-msg').textContent = 'Запущено коробок: ' + r.count;
@@ -412,7 +428,7 @@ async function loadBoxes() {
     for (const [title, n] of [['Всього', c.total], ['Роздано', c.given], ['Використано в замовленнях', c.used], ['Залишилось', c.total - c.given]]) {
       const x = el('div'); x.append(el('span', title), el('b', String(n))); nums.append(x);
     }
-    card.append(top, nums, el('small', c.groups.map((g) => '−' + g.percent + '%: роздано ' + g.given + ' з ' + g.count).join(' · ')),
+    card.append(top, nums, el('small', c.groups.map((g) => (g.label || '−' + g.percent + '%') + (g.next ? ' (на наступну покупку)' : '') + ': роздано ' + g.given + ' з ' + g.count).join(' · ')),
       el('small', (c.spread ? 'рівномірно по днях' : 'без обмеження на день') + ', ' + (c.newOnly ? 'тільки новим покупцям' : 'усім покупцям')));
     if (state === 'діє' || state === 'заплановано') {
       card.append(btn('Зупинити', async () => {

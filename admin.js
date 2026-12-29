@@ -194,36 +194,38 @@ async function claimGift(id) {
   const c = await activeCampaign();
   if (!c || c.id !== id) return null;
   const token = crypto.randomBytes(12).toString('hex');
-  const percent = await store.claimBox(c.id, token);
-  return percent ? { percent, token } : null;
+  const box = await store.claimBox(c.id, token);
+  return box ? { ...box, token } : null;
 }
-// знижка з коробки діє ще 7 днів після закінчення періоду
+// подарунок діє ще 7 днів після закінчення періоду, «на наступну покупку» — 90 днів
 async function findGift(token) {
   const b = token && await store.box(token);
-  return b && !b.used && dayNo(kyivToday()) <= dayNo(b.to) + 7 ? b : null;
+  return b && !b.used && dayNo(kyivToday()) <= dayNo(b.to) + (b.next ? 90 : 7) ? b : null;
 }
 async function createCampaign(d, res) {
   const from = str(d.from, 10), to = str(d.to, 10), date = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(dayNo(v));
   if (!date(from) || !date(to) || to < from) return send(res, 400, { error: 'Перевірте дати періоду' });
   if (to < kyivToday()) return send(res, 400, { error: 'Цей період уже минув' });
-  const percents = [];
+  const boxes = [];
   for (const g of Array.isArray(d.groups) ? d.groups.slice(0, 20) : []) {
-    const count = Number(g.count), percent = Number(g.percent);
-    if (!Number.isInteger(count) || count < 1 || !Number.isInteger(percent) || percent < 1 || percent > 50) return send(res, 400, { error: 'Кількість — від 1, знижка — від 1 до 50%' });
-    if (percents.length + count > 2000) return send(res, 400, { error: 'Не більше 2000 коробок за раз' });
-    for (let i = 0; i < count; i++) percents.push(percent);
+    // у коробці або знижка у відсотках, або власний напис продавця
+    const count = Number(g.count), label = str(g.label, 120), percent = label ? 0 : Number(g.percent);
+    if (!Number.isInteger(count) || count < 1) return send(res, 400, { error: 'Кількість коробок — від 1' });
+    if (!label && !(Number.isInteger(percent) && percent >= 1 && percent <= 50)) return send(res, 400, { error: 'Вкажіть знижку від 1 до 50% або напишіть свій подарунок' });
+    if (boxes.length + count > 2000) return send(res, 400, { error: 'Не більше 2000 коробок за раз' });
+    for (let i = 0; i < count; i++) boxes.push({ percent, label, next: g.next === true });
   }
-  if (!percents.length) return send(res, 400, { error: 'Додайте хоча б одну коробку' });
-  await store.addCampaign({ id: crypto.randomBytes(6).toString('hex'), from, to, newOnly: d.newOnly !== false, spread: d.spread !== false }, percents);
-  send(res, 200, { ok: true, count: percents.length });
+  if (!boxes.length) return send(res, 400, { error: 'Додайте хоча б одну коробку' });
+  await store.addCampaign({ id: crypto.randomBytes(6).toString('hex'), from, to, newOnly: d.newOnly !== false, spread: d.spread !== false }, boxes);
+  send(res, 200, { ok: true, count: boxes.length });
 }
 // для адмінпанелі: підсумки замість окремих коробок
 async function campaignList() {
   return (await store.campaigns()).map(({ boxes, ...c }) => ({
     ...c, total: boxes.length, given: boxes.filter((b) => b.claimed).length, used: boxes.filter((b) => b.used).length,
-    groups: [...new Set(boxes.map((b) => b.percent))].sort((a, b) => a - b).map((percent) => {
-      const all = boxes.filter((b) => b.percent === percent);
-      return { percent, count: all.length, given: all.filter((b) => b.claimed).length };
+    groups: [...new Map(boxes.map((b) => [b.percent + '|' + b.next + '|' + b.label, b])).values()].sort((a, b) => a.percent - b.percent).map((g) => {
+      const all = boxes.filter((b) => b.percent === g.percent && b.label === g.label && b.next === g.next);
+      return { percent: g.percent, label: g.label, next: g.next, count: all.length, given: all.filter((b) => b.claimed).length };
     }),
   }));
 }
@@ -240,10 +242,14 @@ async function addOrder(d, text) {
     else if (p && await store.usePromo(code)) { discount = p.percent; promo = code; }
     else promoFail = true;
   }
-  // коробка витрачається, лише коли саме вона дала знижку
-  if (!promo && gift && !await store.useBox(giftToken)) { discount = 0; giftFail = true; }
+  // коробка зі знижкою витрачається, лише коли саме вона її дала; власний подарунок — разом із будь-яким замовленням
+  let present = '';
+  if (gift && (gift.label || !promo)) {
+    if (await store.useBox(giftToken)) present = gift.label;
+    else { giftFail = true; if (!promo) discount = 0; }
+  }
   const saved = await store.add({
-    createdAt: new Date().toISOString(), status: 'new', ...fields(d), items: list, discount, promo, total: due(list, discount),
+    createdAt: new Date().toISOString(), status: 'new', ...fields(d), items: list, discount, promo, gift: present, total: due(list, discount),
     text, ttn: '', note: promoFail ? 'Промокод ' + code + ' не спрацював' : giftFail ? 'Знижка з коробки не спрацювала' : '', token: crypto.randomBytes(12).toString('hex'),
   });
   return Object.assign(saved, { promoFail: promoFail || giftFail });
