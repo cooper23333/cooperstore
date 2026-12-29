@@ -150,3 +150,5 @@ dialog label{display:block;font-size:.8rem;color:var(--muted);margin-top:8px}
 @media(max-width:1000px){.gwrap{overflow:auto;max-height:75vh}.good{width:max-content;min-width:100%;grid-template-columns:52px 62px 240px 100px 118px 118px 92px 196px}}
 #print{display:none}
 @media print{body{background:#fff;color:#000}#app,#dlg{display:none!important}#print{display:block}#print section{break-inside:avoid;border-bottom:1px dashed #999;padding:8px 0}}
+#allgo{background:#16794a;border-color:#2fae6e;color:#fff}#alldown{background:#a12d3a;border-color:#d65562;color:#fff}
+#allgo:hover,#alldown:hover{filter:brightness(1.12)}
