@@ -167,6 +167,11 @@ async function handle(req, res, url) {
       const ov = await prices();
       return send(res, 200, CATALOG.map((x, i) => ({ i, sku: x.sku, name: x.name, ...priced(x, ov) })));
     }
+    if (p === '/admin/api/testpay' && req.method === 'POST') {
+      if (!pay.enabled) return send(res, 400, { error: 'Спочатку додайте в Render змінну MONO_TOKEN' });
+      const site = (process.env.SITE_URL || process.env.RENDER_EXTERNAL_URL || 'https://cooperstore.onrender.com').replace(/\/$/, '');
+      try { return send(res, 200, { url: await pay.test(site) }); } catch (e) { return send(res, 502, { error: e.message }); }
+    }
     if (p === '/admin/api/price' && req.method === 'POST') return await setPrice(await body(req), res);
     if (p === '/admin/api/order' && req.method === 'POST') return await update(await body(req), res);
     send(res, 404, {});

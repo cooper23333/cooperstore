@@ -132,21 +132,30 @@ function order(req, res) {
   });
 }
 
+// Тіло потрібне байт у байт: підпис monobank рахується саме від нього
 function webhook(req, res) {
-  let body = '';
-  req.on('data', (d) => { body += d; if (body.length > 20000) req.destroy(); });
-  req.on('end', () => {
-    let id = '';
-    try { id = String(JSON.parse(body).invoiceId || ''); } catch (e) { /* не наш запит */ }
-    pay.webhook(id).then(() => send(res, 200, {}), () => send(res, 500, {}));
-  });
+  const parts = [];
+  let size = 0;
+  req.on('data', (d) => { size += d.length; if (size > 100000) return req.destroy(); parts.push(d); });
+  req.on('end', () => pay.webhook(Buffer.concat(parts), req.headers['x-sign']).then((code) => send(res, code, {}), () => send(res, 500, {})));
 }
+
+// Сторінка, на яку покупець повертається після оплати
+const RESULT = { '/payment-result': ['result.html', 'text/html'], '/payment-result.js': ['result.js', 'text/javascript'] };
 
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) return admin.handle(req, res, url);
   if (url.pathname === '/np') return novaPoshta(url.searchParams, res);
-  if (url.pathname === '/pay/webhook' && req.method === 'POST') return webhook(req, res);
+  if (url.pathname === '/api/payment/webhook' && req.method === 'POST') return webhook(req, res);
+  if (url.pathname === '/api/payment/status') {
+    return pay.result(url.searchParams.get('p') || '', url.searchParams.get('k') || '')
+      .then((r) => send(res, r ? 200 : 404, r || {}), () => send(res, 500, {}));
+  }
+  if (RESULT[url.pathname]) {
+    res.writeHead(200, { 'Content-Type': RESULT[url.pathname][1] + '; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' });
+    return res.end(fs.readFileSync(path.join(__dirname, 'pay', RESULT[url.pathname][0])));
+  }
   if (url.pathname === '/order-status') return admin.statuses(url.searchParams).then((o) => send(res, 200, o), () => send(res, 500, {}));
   // перегляди сторінок (без роботів) для аналітики
   if (req.method === 'GET' && (url.pathname === '/' || url.pathname.startsWith('/ua/')) && /Mozilla/.test(req.headers['user-agent'] || '') && !/bot|crawl|spider|preview|externalhit/i.test(req.headers['user-agent'])) {

@@ -228,6 +228,7 @@ $('login').onsubmit = async (e) => {
 };
 $('logout').onclick = async () => { await api('logout', {}).catch(() => {}); data = { orders: [], visits: {}, sold: [] }; $('orders').replaceChildren(); show(false); };
 $('reload').onclick = load;
+$('testpay').onclick = async () => { try { location.href = (await api('testpay', {})).url; } catch (e) { alert(e.message); } };
 $('search').oninput = list;
 // Нові замовлення підтягуються самі, поки не відкрите вікно редагування
 setInterval(() => { if (!$('app').hidden && !$('dlg').open && !document.hidden) load(); }, 30000);

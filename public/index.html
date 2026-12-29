@@ -784,7 +784,7 @@ async function orderDone(text,lines,way,payIcon,pay,sum){
  const entry=me.orders[0];
  const payload={text,pay,delivery:{way,city:me.addr,post:me.post},customer:{name:me.name,surname:me.surname,middle:me.middle,phone:me.phone},
   items:lines.map(l=>{const i=P.findIndex(x=>l.includes('[арт. '+x[6]+']'));return i<0?null:{i,sku:P[i][6],qty:+(l.match(/× (\d+)/)||[])[1]||1}}).filter(Boolean)};
- const payButton=url=>{const a=el('a','Оплатити '+money(sum),'paylink');a.href=url;acts.prepend(a);msg.textContent='Замовлення оформлено. Залишилось оплатити.'};
+ const payButton=url=>{const a=el('a','Перейти до оплати','paylink');a.href=url;acts.prepend(a);msg.textContent='Замовлення оформлено. Залишилось оплатити.'};
  const post=async()=>{try{const r=await fetch('/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!r.ok)return false;const j=await r.json();if(j.sent!==true)return false;if(j.id)me.srv={...me.srv,[entry]:{id:j.id,t:j.token,payUrl:j.payUrl}};if(j.payUrl)payButton(j.payUrl);me.sent=[entry,...(me.sent||[])].slice(0,10);store();return true}catch(e){return false}};
  let sending=post();
  const ok=btn('Підтвердити',async()=>{
@@ -1243,6 +1243,7 @@ addEventListener('hashchange',route);addEventListener('popstate',route);route();
 Пам’ять:=Память:
 В обробці=В обработке
 Оплатити=Оплатить
+Перейти до оплати=Перейти к оплате
 Оплачено=Оплачено
 Замовлення оформлено. Залишилось оплатити.=Заказ оформлен. Осталось оплатить.
 Відхилено=Отклонено
