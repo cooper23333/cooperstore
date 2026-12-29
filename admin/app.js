@@ -334,22 +334,34 @@ function goodRow(p) {
   reset.hidden = !p.changed;
   const save = btn('OK', () => put({ sku: p.sku, price: Number(price.value), old: Number(old.value || 0) }), 'round');
   save.setAttribute('aria-label', 'Зберегти ціну');
+  // Підняти обидві ціни на відсоток. Рахуємо від збережених цін, щоб повторний вибір не накручував двічі.
+  let base = { price: p.price, old: p.old };
+  const pw = el('label', 'Підняти на'), pct = el('select');
+  for (const n of [0, 1, 2, 3, 5]) { const op = el('option', n ? '+' + n + '%' : '—'); op.value = n; pct.append(op); }
+  pw.append(pct);
+  const dirty = () => { save.classList.remove('saved'); save.classList.add('dirty'); save.textContent = 'OK'; };
+  pct.onchange = () => {
+    const up = (v) => Math.round(v * (100 + Number(pct.value)) / 100);
+    price.value = up(base.price); old.value = base.old ? up(base.old) : '';
+    if (pct.value === '0') { save.classList.remove('dirty'); } else dirty();
+  };
   async function put(payload) {
-    save.disabled = reset.disabled = true; msg.textContent = ''; save.classList.remove('saved');
+    save.disabled = reset.disabled = pct.disabled = true; msg.textContent = ''; save.classList.remove('saved');
     try {
       const r = await api('price', payload);
+      base = { price: r.price, old: r.old }; pct.value = '0';
       old.value = r.old || ''; price.value = r.price; reset.hidden = !r.changed;
       save.classList.remove('dirty'); save.classList.add('saved'); save.textContent = '✓';
       msg.textContent = r.old && r.old <= r.price ? 'Стара не більша за нову, тому знижка не показується.' : '';
     } catch (e) { msg.textContent = e.message; }
-    save.disabled = reset.disabled = false;
+    save.disabled = reset.disabled = pct.disabled = false;
   }
   for (const i of [old, price]) {
     i.onkeydown = (e) => { if (e.key === 'Enter') save.click(); };
-    i.oninput = () => { save.classList.remove('saved'); save.classList.add('dirty'); save.textContent = 'OK'; };
+    i.oninput = () => { pct.value = '0'; dirty(); };
   }
   const acts = el('div', '', 'gacts'); acts.append(save, reset, msg);
-  row.append(im, info, ow, nw, acts);
+  row.append(im, info, ow, nw, pw, acts);
   return row;
 }
 $('gsearch').oninput = findGoods;
