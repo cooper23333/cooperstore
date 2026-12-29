@@ -219,7 +219,7 @@ function orderRow(o) {
   const phone = el('a', o.customer.phone || '—', 'mono phone'); if (o.customer.phone) phone.href = 'tel:' + o.customer.phone.replace(/[^\d+]/g, '');
   td('client', open(el('span', fio(o.customer) || 'після підтвердження', 'name' + (fio(o.customer) ? '' : ' dim'))), phone);
 
-  td('sum', amount(o.total), ...(o.discount ? [el('small', 'подарунок −' + o.discount + '%')] : []));
+  td('sum', amount(o.total), ...(o.discount ? [el('small', (o.promo ? o.promo : 'подарунок') + ' −' + o.discount + '%')] : []));
   td('sku', ...(o.items.length ? o.items.map((x) => el('span', x.sku + (x.qty > 1 ? ' × ' + x.qty : ''), 'mono art')) : [el('span', '—', 'dim')]));
 
   const paid = o.payStatus === 'success';
@@ -359,9 +359,45 @@ async function edit(o) {
 
 // Вкладки
 function tab(name) {
-  for (const t of ['orders', 'goods']) { $('p-' + t).hidden = t !== name; $('t-' + t).classList.toggle('on', t === name); }
+  for (const t of ['orders', 'goods', 'promo']) { $('p-' + t).hidden = t !== name; $('t-' + t).classList.toggle('on', t === name); }
   if (name === 'goods') loadGoods();
+  if (name === 'promo') loadPromos();
 }
+$('t-promo').onclick = () => tab('promo');
+
+// Промокоди: створити, скопіювати, видалити
+async function loadPromos() {
+  let all;
+  try { all = await api('promos'); } catch (e) { alert(e.message); return; }
+  const today = new Date().toLocaleDateString('en-CA');
+  $('promos').replaceChildren(...all.map((p) => {
+    const row = el('div', '', 'prow');
+    const over = p.used >= p.uses ? 'використаний' : p.expires && p.expires < today ? 'прострочений' : '';
+    if (over) row.classList.add('over');
+    const copy = btn('Копіювати', async () => {
+      try { await navigator.clipboard.writeText(p.code); copy.textContent = 'Скопійовано'; } catch (e) { copy.textContent = p.code; }
+    }, 'alt');
+    const del = btn('Видалити', async () => {
+      if (!confirm('Видалити код ' + p.code + '?')) return;
+      try { await api('promo', { remove: p.code }); } catch (e) { alert(e.message); }
+      loadPromos();
+    }, 'no');
+    row.append(el('b', p.code, 'mono'), el('span', '−' + p.percent + '%'), el('span', 'використано ' + p.used + ' з ' + p.uses),
+      el('span', over || (p.expires ? 'до ' + p.expires.split('-').reverse().join('.') : 'без терміну')), el('small', p.note), copy, del);
+    return row;
+  }));
+  if (!all.length) $('promos').replaceChildren(el('p', 'Ще немає жодного коду.', 'empty'));
+}
+$('pform').onsubmit = async (e) => {
+  e.preventDefault();
+  const v = (id) => $('pr-' + id).value;
+  try {
+    const p = await api('promo', { percent: Number(v('percent')), uses: Number(v('uses')), expires: v('expires'), code: v('code'), note: v('note') });
+    $('pr-msg').textContent = 'Створено код ' + p.code;
+    $('pr-code').value = $('pr-note').value = '';
+    loadPromos();
+  } catch (err) { $('pr-msg').textContent = err.message; }
+};
 $('t-orders').onclick = () => tab('orders');
 $('t-goods').onclick = () => tab('goods');
 

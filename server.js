@@ -142,7 +142,25 @@ function order(req, res) {
       console.log('Не вдалося переслати замовлення далі');
     }
     const payUrl = await pay.invoice(saved, SITE);
-    send(res, 200, { sent: true, id: saved.id, token: saved.token, payUrl });
+    send(res, 200, { sent: true, id: saved.id, token: saved.token, payUrl, promoFail: saved.promoFail });
+  });
+}
+
+// Перевірка промокоду покупцем: не більше 15 спроб за 10 хвилин, щоб коди не підбирали
+const tries = new Map();
+function promo(req, res) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',').pop().trim();
+  const now = Date.now(), times = (tries.get(ip) || []).filter((t) => now - t < 600000);
+  if (times.length >= 15) return send(res, 429, { error: 'Забагато спроб. Зачекайте 10 хвилин.' });
+  tries.set(ip, [...times, now]);
+  let body = '';
+  req.on('data', (d) => { body += d; if (body.length > 500) req.destroy(); });
+  req.on('end', async () => {
+    try {
+      const p = await admin.findPromo(admin.promoCode(JSON.parse(body).code));
+      if (!p) return send(res, 404, { error: 'Такого промокоду немає або він уже використаний' });
+      send(res, 200, { code: p.code, percent: p.percent });
+    } catch (e) { send(res, 500, { error: 'Не вдалося перевірити код, спробуйте ще раз' }); }
   });
 }
 
@@ -191,6 +209,7 @@ http.createServer((req, res) => {
     admin.store.visit().catch(() => {});
   }
   if (url.pathname === '/order' && req.method === 'POST') return order(req, res);
+  if (url.pathname === '/promo' && req.method === 'POST') return promo(req, res);
   if (url.pathname === '/' || url.pathname === '/index.html') return page(res, 200, HOME[0], HOME[1], SITE + '/');
   // /ua/назва-товару відкриває ту саму сторінку з власним заголовком
   const product = url.pathname.match(/^\/ua\/([a-z0-9-]+)\/?$/);

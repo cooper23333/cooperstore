@@ -161,13 +161,43 @@ const total = (list) => list.reduce((s, x) => s + x.price * x.qty, 0);
 const giftPct = (v) => ([1, 2, 3].includes(v) ? v : 0);
 const due = (list, pct) => total(list) - Math.round(total(list) * (pct || 0) / 100);
 
+// Промокоди: видає продавець в адмінпанелі, відсоток знає лише сервер
+const promoCode = (v) => str(v, 30).toUpperCase().replace(/\s+/g, '');
+const kyivToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(new Date());
+async function findPromo(code) {
+  const p = code && await store.promo(code);
+  return p && p.used < p.uses && !(p.expires && p.expires < kyivToday()) ? p : null;
+}
+async function createPromo(d, res) {
+  const percent = Number(d.percent), uses = Number(d.uses || 1), expires = str(d.expires, 10), own = promoCode(d.code);
+  if (!Number.isInteger(percent) || percent < 1 || percent > 50) return send(res, 400, { error: 'Знижка має бути від 1 до 50%' });
+  if (!Number.isInteger(uses) || uses < 1 || uses > 10000) return send(res, 400, { error: 'Кількість використань: від 1 до 10000' });
+  if (expires && !(/^\d{4}-\d{2}-\d{2}$/.test(expires) && expires >= kyivToday())) return send(res, 400, { error: 'Термін дії вже минув' });
+  if (own && !/^[A-ZА-ЯІЇЄҐ0-9-]{4,30}$/.test(own)) return send(res, 400, { error: 'Код: 4–30 літер, цифр або дефісів' });
+  // без схожих символів (0/O, 1/I), щоб код легко було продиктувати
+  const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const random = () => 'KS-' + Array.from({ length: 6 }, () => ABC[crypto.randomInt(ABC.length)]).join('');
+  const p = { code: own || random(), percent, uses, used: 0, expires, note: str(d.note, 200), createdAt: new Date().toISOString() };
+  if (!await store.addPromo(p)) return send(res, 409, { error: 'Такий код уже є' });
+  send(res, 200, p);
+}
+
 async function addOrder(d, text) {
   const list = items(d.items, false, await prices(), await names());
-  const discount = giftPct(d.gift);
-  return store.add({
-    createdAt: new Date().toISOString(), status: 'new', ...fields(d), items: list, discount, total: due(list, discount),
-    text, ttn: '', note: '', token: crypto.randomBytes(12).toString('hex'),
+  // подарунок і промокод не складаються: діє більша знижка, і лише тоді код витрачається
+  let discount = giftPct(d.gift), promo = '', promoFail = false;
+  const code = promoCode(d.promo);
+  if (code) {
+    const p = await findPromo(code);
+    if (p && p.percent <= discount) promo = '';
+    else if (p && await store.usePromo(code)) { discount = p.percent; promo = code; }
+    else promoFail = true;
+  }
+  const saved = await store.add({
+    createdAt: new Date().toISOString(), status: 'new', ...fields(d), items: list, discount, promo, total: due(list, discount),
+    text, ttn: '', note: promoFail ? 'Промокод ' + code + ' не спрацював' : '', token: crypto.randomBytes(12).toString('hex'),
   });
+  return Object.assign(saved, { promoFail });
 }
 
 // Статуси для кабінету покупця: тільки за власним номером і секретним ключем замовлення
@@ -259,6 +289,12 @@ async function handle(req, res, url) {
       const [ov, ren, med] = await Promise.all([prices(), names(), media()]);
       return send(res, 200, CATALOG.map((x, i) => ({ i, sku: x.sku, name: nameOf(x, ren), ...priced(x, ov), changed: priced(x, ov).changed || Object.hasOwn(ren, x.sku), v: med[x.sku] && med[x.sku].photo ? med[x.sku].v : 0 })));
     }
+    if (p === '/admin/api/promos') return send(res, 200, await store.promos());
+    if (p === '/admin/api/promo' && req.method === 'POST') {
+      const d = await body(req);
+      if (d.remove) { await store.removePromo(promoCode(d.remove)); return send(res, 200, { ok: true }); }
+      return await createPromo(d, res);
+    }
     if (p === '/admin/api/testpay' && req.method === 'POST') {
       if (!pay.enabled) return send(res, 400, { error: 'Спочатку додайте в Render змінну MONO_TOKEN' });
       const site = (process.env.SITE_URL || process.env.RENDER_EXTERNAL_URL || 'https://cooperstore.onrender.com').replace(/\/$/, '');
@@ -279,4 +315,4 @@ async function handle(req, res, url) {
 
 const skuAt = (i) => CATALOG[i] && CATALOG[i].sku;
 
-module.exports = { handle, addOrder, statuses, store, prices, names, skuAt, media };
+module.exports = { handle, findPromo, promoCode, addOrder, statuses, store, prices, names, skuAt, media };

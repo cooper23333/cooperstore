@@ -33,6 +33,15 @@ function fileStore() {
     },
     async names() { return db.names || {}; },
     async setNames(v) { db.names = v; save(); },
+    async promos() { return Object.values(db.promos || {}).sort((a, b) => b.createdAt.localeCompare(a.createdAt)); },
+    async promo(code) { return (db.promos && Object.hasOwn(db.promos, code) && db.promos[code]) || null; },
+    async addPromo(p) { db.promos = db.promos || {}; if (Object.hasOwn(db.promos, p.code)) return false; db.promos[p.code] = p; save(); return true; },
+    async removePromo(code) { if (db.promos) delete db.promos[code]; save(); },
+    async usePromo(code) {
+      const p = db.promos && Object.hasOwn(db.promos, code) && db.promos[code];
+      if (!p || p.used >= p.uses || (p.expires && p.expires < today())) return false;
+      p.used++; save(); return true;
+    },
     async putPayment(p) { db.payments = db.payments || {}; db.payments[p.invoiceId] = p; save(); },
     async payment(invoiceId) { return (db.payments || {})[invoiceId] || null; },
     async setPrice(sku, v) { db.prices = db.prices || {}; if (v) db.prices[sku] = v; else delete db.prices[sku]; save(); },
@@ -51,6 +60,8 @@ function pgStore() {
       CREATE TABLE IF NOT EXISTS visits (day date PRIMARY KEY, n int NOT NULL);
       CREATE TABLE IF NOT EXISTS prices (sku text PRIMARY KEY, price int NOT NULL, old int NOT NULL);
       CREATE TABLE IF NOT EXISTS media (sku text PRIMARY KEY, descr text, photo bytea, v bigint NOT NULL);
+      CREATE TABLE IF NOT EXISTS promos (code text PRIMARY KEY, percent int NOT NULL, uses int NOT NULL, used int NOT NULL DEFAULT 0,
+        expires date, note text NOT NULL, created_at timestamptz NOT NULL);
       CREATE TABLE IF NOT EXISTS meta (key text PRIMARY KEY, data jsonb NOT NULL);
       CREATE TABLE IF NOT EXISTS payments (invoice_id text PRIMARY KEY, order_id int, status text NOT NULL,
         amount int NOT NULL, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL, key text NOT NULL);`)
@@ -59,6 +70,8 @@ function pgStore() {
     return (await pool.query(sql, args)).rows;
   };
   const row = (r) => ({ ...r.data, id: r.id });
+  const PROMO = "SELECT code, percent, uses, used, to_char(expires,'YYYY-MM-DD') AS expires, note, created_at FROM promos";
+  const promoRow = (r) => ({ code: r.code, percent: r.percent, uses: r.uses, used: r.used, expires: r.expires || '', note: r.note, createdAt: r.created_at.toISOString() });
   return {
     kind: 'db',
     async add(o) { const [r] = await q('INSERT INTO orders (data) VALUES ($1) RETURNING id', [o]); o.id = r.id; return o; },
@@ -81,6 +94,17 @@ function pgStore() {
     },
     async names() { const [r] = await q("SELECT data FROM meta WHERE key='names'"); return r ? r.data : {}; },
     async setNames(v) { await q("INSERT INTO meta (key, data) VALUES ('names', $1) ON CONFLICT (key) DO UPDATE SET data=$1", [v]); },
+    async promos() { return (await q(PROMO + ' ORDER BY created_at DESC LIMIT 1000')).map(promoRow); },
+    async promo(code) { const [r] = await q(PROMO + ' WHERE code=$1', [code]); return r ? promoRow(r) : null; },
+    async addPromo(p) {
+      return (await q('INSERT INTO promos (code, percent, uses, expires, note, created_at) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING code',
+        [p.code, p.percent, p.uses, p.expires || null, p.note, p.createdAt])).length > 0;
+    },
+    async removePromo(code) { await q('DELETE FROM promos WHERE code=$1', [code]); },
+    // одним запитом, щоб одноразовий код не спрацював двічі
+    async usePromo(code) {
+      return (await q('UPDATE promos SET used=used+1 WHERE code=$1 AND used<uses AND (expires IS NULL OR expires>=$2::date) RETURNING code', [code, today()])).length > 0;
+    },
     async putPayment(p) {
       await q(`INSERT INTO payments (invoice_id, order_id, status, amount, created_at, updated_at, key) VALUES ($1,$2,$3,$4,$5,$6,$7)
         ON CONFLICT (invoice_id) DO UPDATE SET status=$3, amount=$4, updated_at=$6`, [p.invoiceId, p.orderId, p.status, p.amount, p.createdAt, p.updatedAt, p.key]);

@@ -238,6 +238,10 @@ html body #tabs button.on{background:#f4f5f7;border-color:#f4f5f7;color:#101114;
 .pile{position:fixed;left:0;bottom:0;width:100%;height:90px;z-index:12;pointer-events:none}
 .pile.fall{transform:translateY(110%);transition:transform .8s cubic-bezier(.55,0,1,.6)}
 .floor.melt{opacity:0}
+.promo{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin:10px 0 0}
+.promo input{margin:0;min-width:0;text-transform:uppercase}.promo input::placeholder{text-transform:none}
+html body .promo button{margin:0;width:auto}
+.promo p{grid-column:1/-1;margin:0;text-align:center}.promo p:empty{display:none}
 .splash{position:fixed;left:0;bottom:0;width:100%;height:260px;z-index:14;pointer-events:none}
 .floor{transition:opacity 1.1s;display:block;width:100%;height:120px;margin-top:-24px;position:relative;z-index:12;pointer-events:none}
 @media(prefers-reduced-motion:reduce){.snow,.pile,.floor{display:none}}
@@ -855,10 +859,10 @@ async function orderDone(text,lines,way,payIcon,pay,sum){
  dlg.replaceChildren(xBtn(),el('h2','Дякуємо!','ctitle'),courier,msg,items,meta,acts);dlg.scrollTop=0;
  // замовлення йде на сервер одразу, щоб не загубилося, якщо вікно закриють
  const entry=me.orders[0];
- const payload={text,pay,gift:giftPct(),delivery:{way,city:me.addr,post:me.post},customer:{name:me.name,surname:me.surname,middle:me.middle,phone:me.phone},
+ const payload={text,pay,gift:disc.gift,promo:disc.promo,delivery:{way,city:me.addr,post:me.post},customer:{name:me.name,surname:me.surname,middle:me.middle,phone:me.phone},
   items:lines.map(l=>{const i=P.findIndex(x=>l.includes('[арт. '+x[6]+']'));return i<0?null:{i,sku:P[i][6],qty:+(l.match(/× (\d+)/)||[])[1]||1}}).filter(Boolean)};
  const payButton=url=>{const a=el('a','','paylink mono');a.href=url;a.append(el('span','Перейти до оплати'),logo('plata'));acts.prepend(a);msg.textContent='Замовлення оформлено. Залишилось оплатити.'};
- const post=async()=>{try{const r=await fetch('/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!r.ok)return false;const j=await r.json();if(j.sent!==true)return false;if(j.id)me.srv={...me.srv,[entry]:{id:j.id,t:j.token,payUrl:j.payUrl}};if(j.payUrl){payButton(j.payUrl);msg.textContent='Переходимо до оплати…';setTimeout(()=>{location.href=j.payUrl},900)}me.sent=[entry,...(me.sent||[])].slice(0,10);if(payload.gift){me.gift={p:payload.gift,used:true};basket()}store();return true}catch(e){return false}};
+ const post=async()=>{try{const r=await fetch('/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!r.ok)return false;const j=await r.json();if(j.sent!==true)return false;if(j.id)me.srv={...me.srv,[entry]:{id:j.id,t:j.token,payUrl:j.payUrl}};if(j.payUrl){payButton(j.payUrl);msg.textContent='Переходимо до оплати…';if(!j.promoFail)setTimeout(()=>{location.href=j.payUrl},900)}if(j.promoFail)msg.textContent='Замовлення прийнято, але промокод уже не діє, тому сума без знижки за ним.';me.sent=[entry,...(me.sent||[])].slice(0,10);if(payload.gift){me.gift={p:payload.gift,used:true};basket()}store();return true}catch(e){return false}};
  let sending=post();
  const ok=btn('Підтвердити',async()=>{
   ok.disabled=true;
@@ -869,8 +873,13 @@ async function orderDone(text,lines,way,payIcon,pay,sum){
 }
 // Подарунок: знижка 1–3% на одне замовлення. Сервер рахує її сам і не дає більше 3%.
 function giftPct(){try{const g=me.gift;return g&&!g.used?g.p:0}catch(e){return 0}}
+async function checkPromo(code){
+ let r,j;try{r=await fetch('/promo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code})});j=await r.json()}catch(e){throw Error('Не вдалося перевірити код, спробуйте ще раз')}
+ if(!r.ok)throw Error(j.error);return j}
+// що саме дає знижку в поточному замовленні
+let disc={gift:0,promo:''};
 function checkout(lines,sum){
- const gift=giftPct(),off=Math.round(sum*gift/100);sum-=off;
+ const base=sum,gift=giftPct();let promo=null;const cut=p=>Math.round(base*p/100);sum=base-cut(gift);
  const F=[['name','Ім’я'],['surname','Прізвище'],['phone','Телефон'],['addr','Місто'],['post','Відділення'],['middle','По батькові']];
  const inputs=F.map(([k,t])=>{const i=el('input');i.placeholder=t;i.setAttribute('aria-label',t);i.value=me[k]||'';i.oninput=()=>{me[k]=i.value};return i});
  phoneFormat(inputs[2]);
@@ -898,10 +907,28 @@ function checkout(lines,sum){
   if(inputs.slice(0,5).some(i=>!i.value.trim())||!way||!pay){err.textContent='Заповніть усі поля та оберіть доставку й оплату.';return}
   F.forEach(([k],n)=>{me[k]=inputs[n].value.trim();$(k).value=me[k]});
   me.orders=[new Date().toLocaleDateString('uk-UA')+' '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})+': '+lines.join('\n')+'. Разом '+money(sum),...me.orders.slice(0,9)];store();
-  orderDone('Замовлення:\n'+lines.join('\n')+(gift?'\nЗнижка з подарунка: '+gift+'%':'')+'\nРазом: '+money(sum)+'\n'+[me.surname,me.name,me.middle].filter(Boolean).join(' ')+', '+me.phone+'\n'+way+', '+me.addr+', '+me.post+'\nОплата: '+pay,lines,way,pays.querySelector('.on svg.pi'),pay,sum);
+  orderDone('Замовлення:\n'+lines.join('\n')+(disc.gift?'\nЗнижка з подарунка: '+disc.gift+'%':'')+(disc.promo?'\nПромокод: '+disc.promo:'')+'\nРазом: '+money(sum)+'\n'+[me.surname,me.name,me.middle].filter(Boolean).join(' ')+', '+me.phone+'\n'+way+', '+me.addr+', '+me.post+'\nОплата: '+pay,lines,way,pays.querySelector('.on svg.pi'),pay,sum);
  });
  ok.classList.add('confirm');
- dlg.replaceChildren(xBtn(),el('h2','Оформлення','ctitle'),...inputs.slice(0,2),inputs[5],inputs[2],el('h3','Служба доставки','mid'),ways,inputs[3],inputs[4],el('h3','Спосіб оплати','mid'),pays,info,...(gift?[el('p','🎁 Подарунок: знижка '+gift+'% (−'+off+' грн)','giftline')]:[]),totalLine(sum),err,ok);
+ // Промокод: знижку з подарунка не додаємо зверху, діє більша з двох
+ const code=el('input'),promoMsg=el('p','','snote'),promoBox=el('div','','promo'),discLine=el('p','','giftline');
+ let total=totalLine(sum);
+ code.placeholder='Промокод, якщо є';code.setAttribute('aria-label','Промокод');code.maxLength=30;code.autocapitalize='characters';
+ const recount=()=>{
+  const win=promo&&promo.percent>gift,p=win?promo.percent:gift;sum=base-cut(p);
+  disc={gift:win?0:gift,promo:win?promo.code:''};
+  discLine.textContent=p?(win?'🏷️ Промокод '+promo.code:'🎁 Подарунок')+': знижка '+p+'% (−'+cut(p)+' грн)':'';discLine.hidden=!p;
+  const next=totalLine(sum);total.replaceWith(next);total=next;if(pay)payInfo(pay)};
+ const apply=btn('Застосувати',async()=>{
+  const v=code.value.trim().toUpperCase().replace(/\s+/g,'');if(!v){promoMsg.textContent='Введіть код.';return}
+  apply.disabled=true;promoMsg.textContent='Перевіряємо…';
+  try{promo=await checkPromo(v);recount();promoMsg.textContent=promo.percent>gift?'Промокод застосовано.':'Ваш подарунок −'+gift+'% не менший за цей код, тому лишаємо його, а код збережеться на потім.'}
+  catch(e){promo=null;recount();promoMsg.textContent=e.message}
+  apply.disabled=false},'alt');
+ code.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();apply.click()}};
+ promoBox.append(code,apply,promoMsg);
+ disc={gift,promo:''};discLine.textContent=gift?'🎁 Подарунок: знижка '+gift+'% (−'+cut(gift)+' грн)':'';discLine.hidden=!gift;
+ dlg.replaceChildren(xBtn(),el('h2','Оформлення','ctitle'),...inputs.slice(0,2),inputs[5],inputs[2],el('h3','Служба доставки','mid'),ways,inputs[3],inputs[4],el('h3','Спосіб оплати','mid'),pays,info,promoBox,discLine,total,err,ok);
  ways.firstChild.click();
  npAttach(inputs[3],inputs[4],ways,()=>way);
  dlg.showModal();
@@ -955,13 +982,20 @@ if(!me.gift&&!(me.orders||[]).length){
  const unlock=()=>{removeEventListener('click',unlock,true);removeEventListener('keydown',unlock,true);const C=window.AudioContext||window.webkitAudioContext;if(C){ctx=new C();ctx.resume();const z=ctx.createBufferSource();z.buffer=ctx.createBuffer(1,1,22050);z.connect(ctx.destination);z.start()}setTimeout(drop,1200)};
  addEventListener('click',unlock,true);addEventListener('keydown',unlock,true);
 }
-// Звук падіння: глухий «бух», шурхіт картону, відскок і тихий дзвіночок
-function thud(c){const t=c.currentTime+.02;
- const tone=(f,to,at,len,vol,type)=>{const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f,at);o.frequency.exponentialRampToValueAtTime(to,at+len);g.gain.setValueAtTime(vol,at);g.gain.exponentialRampToValueAtTime(.001,at+len);o.connect(g);g.connect(c.destination);o.start(at);o.stop(at+len)};
- const hit=(at,vol)=>{tone(190,60,at,.3,vol,'sine');tone(480,140,at,.2,vol*.8,'triangle');tone(900,300,at,.07,vol*.3,'square');
-  const n=c.createBufferSource(),b=c.createBuffer(1,c.sampleRate*.12|0,c.sampleRate),d=b.getChannelData(0),lp=c.createBiquadFilter(),g=c.createGain();
-  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**2;n.buffer=b;lp.type='lowpass';lp.frequency.value=2600;g.gain.value=vol*.9;n.connect(lp);lp.connect(g);g.connect(c.destination);n.start(at)};
- hit(t,.46);hit(t+.3,.2);[1319,1760,2093].forEach((f,i)=>tone(f,f,t+.45+i*.09,.7,.14,'sine'))}
+// Звук падіння картонної коробки: тільки шум (удар, стінки, вміст, відскок), без нот
+function thud(c){const t=c.currentTime+.02,sr=c.sampleRate,buf=c.createBuffer(1,sr*.5|0,sr),d=buf.getChannelData(0);
+ for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ const loud=c.createGain();loud.gain.value=2.6;loud.connect(c.destination);const out=c.createDynamicsCompressor();out.connect(loud);
+ const puff=(at,len,freq,q,vol,type='bandpass')=>{const n=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();
+  n.buffer=buf;f.type=type;f.frequency.value=freq;f.Q.value=q;
+  g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(vol,at+.004);g.gain.exponentialRampToValueAtTime(.001,at+len);
+  n.connect(f);f.connect(g);g.connect(out);n.start(at,Math.random()*.2,len+.02)};
+ const hit=(at,v)=>{
+  puff(at,.16,170,.8,2.6*v,'lowpass'); // глухий удар дном
+  puff(at,.11,420,3,2.2*v); // порожня коробка «гупає»
+  puff(at,.05,1500,1,.9*v); // ляскіт картону
+  for(let k=1;k<5;k++)puff(at+.018*k+Math.random()*.012,.025,900+Math.random()*1800,4,.7*v/k)}; // вміст шарудить
+ hit(t,1);hit(t+.24,.35);hit(t+.37,.12)}
 // Мої замовлення списком: дата, фото, назва, сума, статус
 const STAGES=['Прийнято','В дорозі','Виконано'];
 // статуси замовлень, які продавець змінює в адмінпанелі

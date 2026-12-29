@@ -19,7 +19,7 @@
 <div id="app" hidden>
   <header>
     <b class="brand">Kontora Systems <span>адмінпанель</span></b>
-    <nav id="nav" class="seg"><button type="button" id="t-orders">Замовлення</button><button type="button" id="t-goods">Товари</button></nav>
+    <nav id="nav" class="seg"><button type="button" id="t-orders">Замовлення</button><button type="button" id="t-goods">Товари</button><button type="button" id="t-promo">Промокоди</button></nav>
     <span class="top-acts"><button id="testpay" class="alt">Тест оплати 100 грн</button> <button id="reload" class="alt">Оновити</button> <a href="/" class="alt">Сайт</a> <button id="logout" class="alt">Вийти</button></span>
   </header>
   <p id="warn" hidden></p>
@@ -60,6 +60,19 @@
       <div class="good ghead"><span></span><span>Фото</span><span>Назва товару</span><span>Артикул</span><span>Стара ціна</span><span>Нова ціна</span><span>± %</span><span>Дії</span></div>
       <div id="goods"></div>
     </div>
+  </section>
+<section id="p-promo" class="box" hidden>
+    <h2>Промокоди</h2>
+    <form id="pform">
+      <label>Знижка, %<input id="pr-percent" type="number" min="1" max="50" value="10" required></label>
+      <label>Скільки разів<input id="pr-uses" type="number" min="1" max="10000" value="1" required></label>
+      <label>Діє до (необов’язково)<input id="pr-expires" type="date"></label>
+      <label>Свій код (або порожньо)<input id="pr-code" maxlength="30" placeholder="створиться сам"></label>
+      <label class="wide">Кому і з якої нагоди<input id="pr-note" maxlength="200" placeholder="напр. Олена, новорічна знижка"></label>
+      <button class="ok">Створити код</button>
+    </form>
+    <p id="pr-msg" role="status"></p>
+    <div id="promos"></div>
   </section>
 </div>
 <dialog id="dlg"></dialog>
