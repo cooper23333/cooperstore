@@ -329,19 +329,25 @@ function goodRow(p) {
     w.append(i); return [w, i];
   };
   const [ow, old] = num('Стара ціна', p.old), [nw, price] = num('Нова ціна', p.price);
-  const reset = btn('Як було', () => put({ sku: p.sku, reset: true }), 'alt');
+  const reset = btn('↺', () => put({ sku: p.sku, reset: true }), 'alt undo');
+  reset.title = 'Повернути ціну з каталогу'; reset.setAttribute('aria-label', reset.title);
   reset.hidden = !p.changed;
-  const save = btn('Зберегти', () => put({ sku: p.sku, price: Number(price.value), old: Number(old.value || 0) }), 'ok');
+  const save = btn('OK', () => put({ sku: p.sku, price: Number(price.value), old: Number(old.value || 0) }), 'round');
+  save.setAttribute('aria-label', 'Зберегти ціну');
   async function put(payload) {
-    save.disabled = reset.disabled = true; msg.textContent = '';
+    save.disabled = reset.disabled = true; msg.textContent = ''; save.classList.remove('saved');
     try {
       const r = await api('price', payload);
       old.value = r.old || ''; price.value = r.price; reset.hidden = !r.changed;
-      msg.textContent = r.old && r.old <= r.price ? 'Збережено. Стара не більша за нову, тому знижка не показується.' : 'Збережено ✓';
+      save.classList.remove('dirty'); save.classList.add('saved'); save.textContent = '✓';
+      msg.textContent = r.old && r.old <= r.price ? 'Стара не більша за нову, тому знижка не показується.' : '';
     } catch (e) { msg.textContent = e.message; }
     save.disabled = reset.disabled = false;
   }
-  for (const i of [old, price]) i.onkeydown = (e) => { if (e.key === 'Enter') save.click(); };
+  for (const i of [old, price]) {
+    i.onkeydown = (e) => { if (e.key === 'Enter') save.click(); };
+    i.oninput = () => { save.classList.remove('saved'); save.classList.add('dirty'); save.textContent = 'OK'; };
+  }
   const acts = el('div', '', 'gacts'); acts.append(save, reset, msg);
   row.append(im, info, ow, nw, acts);
   return row;
