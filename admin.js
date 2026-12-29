@@ -157,11 +157,15 @@ function fields(d) {
   };
 }
 const total = (list) => list.reduce((s, x) => s + x.price * x.qty, 0);
+// Знижка з подарунка: лише цілі 1–3%, незалежно від того, що надіслав браузер
+const giftPct = (v) => ([1, 2, 3].includes(v) ? v : 0);
+const due = (list, pct) => total(list) - Math.round(total(list) * (pct || 0) / 100);
 
 async function addOrder(d, text) {
   const list = items(d.items, false, await prices(), await names());
+  const discount = giftPct(d.gift);
   return store.add({
-    createdAt: new Date().toISOString(), status: 'new', ...fields(d), items: list, total: total(list),
+    createdAt: new Date().toISOString(), status: 'new', ...fields(d), items: list, discount, total: due(list, discount),
     text, ttn: '', note: '', token: crypto.randomBytes(12).toString('hex'),
   });
 }
@@ -218,7 +222,7 @@ async function update(d, res) {
   if (d.edit) {
     Object.assign(o, fields(d.edit));
     o.items = items(d.edit.items, true, await prices(), await names());
-    o.total = total(o.items);
+    o.total = due(o.items, o.discount);
   }
   o.updatedAt = new Date().toISOString();
   await store.put(o);

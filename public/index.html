@@ -541,7 +541,19 @@ dialog{max-height:90vh;max-height:90dvh;max-width:calc(100vw - 16px)}
 }
 html body #grid article,html body .hgrid article{position:relative}
 .share svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2}
-html body .ptop button.share.wide{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;width:auto;margin:6px 0;padding:9px 16px}
+html body .ptop button.share.wide{display:inline-flex;align-items:center;gap:6px;flex:none;width:auto;margin:4px 0 0;padding:6px 12px;font-size:.8rem}
+html body .ptop .share.wide svg{width:15px;height:15px}
+.prow{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+html body button.gift{position:fixed;bottom:16px;z-index:13;width:66px;height:70px;padding:0;margin:0;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;filter:drop-shadow(0 0 10px #ffd76a99);animation:giftfall 6s cubic-bezier(.3,.1,.6,1) both,giftwob 2.4s ease-in-out 6s infinite}
+.gift svg{width:100%;height:100%;overflow:visible}
+.gift .lid{transition:transform .6s cubic-bezier(.3,1.6,.5,1),opacity .6s}
+.gift.open .lid{transform:translate(14px,-46px) rotate(28deg);opacity:0}
+@keyframes giftfall{from{translate:0 -105vh;rotate:-14deg}30%{rotate:12deg}60%{rotate:-9deg}90%{translate:0 0;rotate:0deg}95%{translate:0 -10px}to{translate:0 0}}
+@keyframes giftwob{0%,70%,100%{rotate:0deg}78%{rotate:-8deg}86%{rotate:8deg}94%{rotate:-4deg}}
+@media(prefers-reduced-motion:reduce){html body button.gift{animation:none}}
+.giftbig{font-size:3rem;font-weight:800;margin:6px 0;background:linear-gradient(100deg,#ffd76a,#ff7a2f);-webkit-background-clip:text;background-clip:text;color:transparent}
+.giftline{text-align:center;color:#ffd76a;font-weight:600;margin:8px 0}
+:root[data-theme="light"] .giftline{color:#b45309}
 dialog.sharebox{width:min(420px,calc(100vw - 24px));box-sizing:border-box;padding:20px;border-radius:22px;border:1px solid #ffffff33;background:#15161b;color:#fff;text-align:center}
 dialog.sharebox::backdrop{background:#000a}
 .sharebox h3{margin:0 30px 6px}.sname{opacity:.7;font-size:.85rem;margin:0 0 14px}
@@ -738,6 +750,7 @@ function basket(){
  else{
   const out=el('textarea');out.rows=lines.length+3;out.readOnly=true;out.hidden=true;
   out.value='Замовлення:\n'+lines.join('\n')+'\nРазом: '+sum+' грн';
+  if(giftPct())nodes.push(el('p','🎁 Знижка '+giftPct()+'% з подарунка врахується при оформленні','giftline'));
   nodes.push(el('h3','Разом: '+money(sum),'total'),btn('Оформити замовлення',()=>checkout(lines,sum)));
  }
  $('items').replaceChildren(...nodes);$('toCart').textContent='Кошик: '+n;
@@ -808,10 +821,10 @@ async function orderDone(text,lines,way,payIcon,pay,sum){
  dlg.replaceChildren(xBtn(),el('h2','Дякуємо!','ctitle'),turtle,msg,items,meta,acts);dlg.scrollTop=0;
  // замовлення йде на сервер одразу, щоб не загубилося, якщо вікно закриють
  const entry=me.orders[0];
- const payload={text,pay,delivery:{way,city:me.addr,post:me.post},customer:{name:me.name,surname:me.surname,middle:me.middle,phone:me.phone},
+ const payload={text,pay,gift:giftPct(),delivery:{way,city:me.addr,post:me.post},customer:{name:me.name,surname:me.surname,middle:me.middle,phone:me.phone},
   items:lines.map(l=>{const i=P.findIndex(x=>l.includes('[арт. '+x[6]+']'));return i<0?null:{i,sku:P[i][6],qty:+(l.match(/× (\d+)/)||[])[1]||1}}).filter(Boolean)};
  const payButton=url=>{const a=el('a','','paylink mono');a.href=url;a.append(el('span','Перейти до оплати'),logo('plata'));acts.prepend(a);msg.textContent='Замовлення оформлено. Залишилось оплатити.'};
- const post=async()=>{try{const r=await fetch('/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!r.ok)return false;const j=await r.json();if(j.sent!==true)return false;if(j.id)me.srv={...me.srv,[entry]:{id:j.id,t:j.token,payUrl:j.payUrl}};if(j.payUrl){payButton(j.payUrl);msg.textContent='Переходимо до оплати…';setTimeout(()=>{location.href=j.payUrl},900)}me.sent=[entry,...(me.sent||[])].slice(0,10);store();return true}catch(e){return false}};
+ const post=async()=>{try{const r=await fetch('/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!r.ok)return false;const j=await r.json();if(j.sent!==true)return false;if(j.id)me.srv={...me.srv,[entry]:{id:j.id,t:j.token,payUrl:j.payUrl}};if(j.payUrl){payButton(j.payUrl);msg.textContent='Переходимо до оплати…';setTimeout(()=>{location.href=j.payUrl},900)}me.sent=[entry,...(me.sent||[])].slice(0,10);if(payload.gift){me.gift={p:payload.gift,used:true};basket()}store();return true}catch(e){return false}};
  let sending=post();
  const ok=btn('Підтвердити',async()=>{
   ok.disabled=true;
@@ -820,7 +833,10 @@ async function orderDone(text,lines,way,payIcon,pay,sum){
   ok.disabled=false;msg.textContent='Не вдалося передати замовлення. Зателефонуйте нам: +380 73 279 6755'},'send');
  acts.append(ok);
 }
+// Подарунок: знижка 1–3% на одне замовлення. Сервер рахує її сам і не дає більше 3%.
+function giftPct(){try{const g=me.gift;return g&&!g.used?g.p:0}catch(e){return 0}}
 function checkout(lines,sum){
+ const gift=giftPct(),off=Math.round(sum*gift/100);sum-=off;
  const F=[['name','Ім’я'],['surname','Прізвище'],['phone','Телефон'],['addr','Місто'],['post','Відділення'],['middle','По батькові']];
  const inputs=F.map(([k,t])=>{const i=el('input');i.placeholder=t;i.setAttribute('aria-label',t);i.value=me[k]||'';i.oninput=()=>{me[k]=i.value};return i});
  phoneFormat(inputs[2]);
@@ -848,10 +864,10 @@ function checkout(lines,sum){
   if(inputs.slice(0,5).some(i=>!i.value.trim())||!way||!pay){err.textContent='Заповніть усі поля та оберіть доставку й оплату.';return}
   F.forEach(([k],n)=>{me[k]=inputs[n].value.trim();$(k).value=me[k]});
   me.orders=[new Date().toLocaleDateString('uk-UA')+' '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})+': '+lines.join('\n')+'. Разом '+money(sum),...me.orders.slice(0,9)];store();
-  orderDone('Замовлення:\n'+lines.join('\n')+'\nРазом: '+money(sum)+'\n'+[me.surname,me.name,me.middle].filter(Boolean).join(' ')+', '+me.phone+'\n'+way+', '+me.addr+', '+me.post+'\nОплата: '+pay,lines,way,pays.querySelector('.on svg.pi'),pay,sum);
+  orderDone('Замовлення:\n'+lines.join('\n')+(gift?'\nЗнижка з подарунка: '+gift+'%':'')+'\nРазом: '+money(sum)+'\n'+[me.surname,me.name,me.middle].filter(Boolean).join(' ')+', '+me.phone+'\n'+way+', '+me.addr+', '+me.post+'\nОплата: '+pay,lines,way,pays.querySelector('.on svg.pi'),pay,sum);
  });
  ok.classList.add('confirm');
- dlg.replaceChildren(xBtn(),el('h2','Оформлення','ctitle'),...inputs.slice(0,2),inputs[5],inputs[2],el('h3','Служба доставки','mid'),ways,inputs[3],inputs[4],el('h3','Спосіб оплати','mid'),pays,info,totalLine(sum),err,ok);
+ dlg.replaceChildren(xBtn(),el('h2','Оформлення','ctitle'),...inputs.slice(0,2),inputs[5],inputs[2],el('h3','Служба доставки','mid'),ways,inputs[3],inputs[4],el('h3','Спосіб оплати','mid'),pays,info,...(gift?[el('p','🎁 Подарунок: знижка '+gift+'% (−'+off+' грн)','giftline')]:[]),totalLine(sum),err,ok);
  ways.firstChild.click();
  npAttach(inputs[3],inputs[4],ways,()=>way);
  dlg.showModal();
@@ -864,6 +880,22 @@ document.addEventListener('click',e=>{if(!dlg.open&&!drawer.contains(e.target)&&
 document.addEventListener('keydown',e=>{if(e.key==='Escape')drawer.classList.remove('open')});
 let me={orders:[]};
 try{me={...me,...JSON.parse(localStorage.getItem('me'))}}catch(e){}
+// Новому покупцю на сніг падає подарунок
+if(!me.gift&&!(me.orders||[]).length){
+ const g=btn('',()=>{
+  if(g.disabled)return;g.disabled=true;g.classList.add('open');
+  me.gift={p:1+Math.floor(Math.random()*3),used:false};store();basket();
+  setTimeout(()=>{g.remove();
+   const d=el('dialog','','sharebox');
+   d.append(el('h3','Ваш подарунок!'),el('p','−'+me.gift.p+'%','giftbig'),el('p','Знижка застосується до вашого замовлення автоматично.','snote'),btn('Чудово',()=>d.close(),'alt'));
+   d.onclose=()=>d.remove();document.body.append(d);d.showModal();
+  },800);
+ },'gift');
+ g.setAttribute('aria-label','Подарунок: натисніть, щоб відкрити');
+ g.innerHTML='<svg viewBox="0 0 64 68" aria-hidden="true"><rect x="8" y="30" width="48" height="36" rx="5" fill="#e0242b"/><rect x="27" y="30" width="10" height="36" fill="#ffd76a"/><g class="lid"><rect x="4" y="20" width="56" height="13" rx="4" fill="#f0353c"/><rect x="27" y="20" width="10" height="13" fill="#ffd76a"/><path d="M32 20C24 4 10 9 17 17c3 3 9 3 15 3zm0 0C40 4 54 9 47 17c-3 3-9 3-15 3z" fill="none" stroke="#ffd76a" stroke-width="5" stroke-linejoin="round"/></g></svg>';
+ g.style.left=(6+Math.random()*50)+'%';
+ setTimeout(()=>document.body.append(g),3000);
+}
 // Мої замовлення списком: дата, фото, назва, сума, статус
 const STAGES=['Прийнято','В дорозі','Виконано'];
 // статуси замовлень, які продавець змінює в адмінпанелі
@@ -1120,7 +1152,7 @@ function product(){
  document.body.classList.toggle('prod',!!p);prod.hidden=!p;
  if(!p){prod.replaceChildren();if(wasProd&&location.hash!=='#cabinet'){const y=shopY;requestAnimationFrame(()=>scrollTo(0,y))}wasProd=false;return}
  wasProd=true;const i=at,top=el('div','','ptop'),info=el('div');
- const pick=buyRow(i);info.append(el('h2',p[0]),el('p','Артикул: '+p[6],'sku'),price(p),shareBtn(i,true),varRow(i,j=>{location.hash='p/'+SLUG[j]}),pick,btn('Купити зараз',()=>{const q=pick.qty();checkout([p[0]+' [арт. '+p[6]+'] × '+q+(p[2]?' = '+q*p[2]+' грн':'')],q*p[2])},'buy'));
+ const pick=buyRow(i);info.append(el('h2',p[0]),el('p','Артикул: '+p[6],'sku'),(()=>{const w=el('div','','prow');w.append(price(p),shareBtn(i,true));return w})(),varRow(i,j=>{location.hash='p/'+SLUG[j]}),pick,btn('Купити зараз',()=>{const q=pick.qty();checkout([p[0]+' [арт. '+p[6]+'] × '+q+(p[2]?' = '+q*p[2]+' грн':'')],q*p[2])},'buy'));
  top.append(Object.assign(el('div','','big'),{innerHTML:p[3]}),info);
  prod.replaceChildren(btn('Назад до магазину',()=>{location.hash='shop'},'alt'),top,el('h3','Опис'),el('p',i in DESC?DESC[i]?DESC[i].replace(/\n\s*\n(?=\s*[•✔✅\-–])/g,'\n'):'У файлі з Prom для цього товару немає опису.':'Завантажуємо опис…','desc'));
  info.append(el('h3','Рекомендовані супутні товари','relh'),relatedBlock(i));
@@ -1366,6 +1398,9 @@ addEventListener('hashchange',route);addEventListener('popstate',route);route();
 Оплата monobank=Оплата monobank
 Картка, Apple Pay, Google Pay=Карта, Apple Pay, Google Pay
 Переходимо до оплати…=Переходим к оплате…
+Ваш подарунок!=Ваш подарок!
+Знижка застосується до вашого замовлення автоматично.=Скидка применится к вашему заказу автоматически.
+Чудово=Отлично
 Після підтвердження замовлення відкриється захищена сторінка оплати monobank. Сума: =После подтверждения заказа откроется защищённая страница оплаты monobank. Сумма: 
 Відхилено=Отклонено
 Поширити=Поделиться

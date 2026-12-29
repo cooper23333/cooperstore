@@ -219,7 +219,7 @@ function orderRow(o) {
   const phone = el('a', o.customer.phone || '—', 'mono phone'); if (o.customer.phone) phone.href = 'tel:' + o.customer.phone.replace(/[^\d+]/g, '');
   td('client', open(el('span', fio(o.customer) || 'після підтвердження', 'name' + (fio(o.customer) ? '' : ' dim'))), phone);
 
-  td('sum', amount(o.total));
+  td('sum', amount(o.total), ...(o.discount ? [el('small', 'подарунок −' + o.discount + '%')] : []));
   td('sku', ...(o.items.length ? o.items.map((x) => el('span', x.sku + (x.qty > 1 ? ' × ' + x.qty : ''), 'mono art')) : [el('span', '—', 'dim')]));
 
   const paid = o.payStatus === 'success';
@@ -280,7 +280,7 @@ function print(orders) {
     ul.append(...o.items.map((x) => el('li', x.name + ' · арт. ' + x.sku + ' · ' + x.qty + ' × ' + money(x.price))));
     s.append(el('h2', 'Kontora Systems · замовлення № ' + o.id), el('p', when(o.createdAt)),
       el('p', fio(o.customer) + ', ' + o.customer.phone), el('p', [o.delivery.way, o.delivery.city, o.delivery.post].filter(Boolean).join(', ')),
-      el('p', 'Оплата: ' + (o.pay || '—')), ...(o.ttn ? [el('p', 'ТТН: ' + o.ttn)] : []), ul, el('p', 'Разом: ' + money(o.total)));
+      el('p', 'Оплата: ' + (o.pay || '—')), ...(o.ttn ? [el('p', 'ТТН: ' + o.ttn)] : []), ul, el('p', 'Разом: ' + money(o.total) + (o.discount ? ' (зі знижкою ' + o.discount + '%)' : '')));
     return s;
   }));
   window.print();
