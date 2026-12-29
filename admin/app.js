@@ -41,7 +41,6 @@ function card(title, value, note, tone, unit) {
 
 // Статистика за вибраний період (дати за київським часом, «по» включно)
 const addDays = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
-const short = (d) => d.slice(8) + '.' + d.slice(5, 7);
 const PRESETS = [['Сьогодні', 1], ['7 днів', 7], ['14 днів', 14], ['30 днів', 30], ['Весь час', 0]];
 let period = { days: 14, from: '', to: '' };
 function range() {
@@ -72,43 +71,6 @@ function stats() {
     card('Клієнти', num(clients.size), 'за номерами телефонів', 't-gold'),
     card('Перегляди сайту', num(views), 'за вибраний період', 't-blue'),
   );
-  chart(from, to, orders);
-  const top = new Map();
-  for (const o of sold) for (const x of o.items) { const t = top.get(x.sku) || { name: x.name, qty: 0 }; t.qty += x.qty; top.set(x.sku, t); }
-  const best = [...top.values()].sort((a, b) => b.qty - a.qty).slice(0, 8);
-  $('top').replaceChildren(...(best.length ? best.map((t) => el('li', t.name.slice(0, 70) + ' — ' + t.qty + ' шт.')) : [el('li', 'За цей період продажів немає')]));
-}
-// Стовпчики за днями, поділені на кольори за статусом замовлення
-function chart(from, to, orders) {
-  const all = [];
-  for (let d = from; d <= to && all.length < 1100; d = addDays(d, 1)) all.push(d);
-  const step = Math.ceil(all.length / 31) || 1, bars = [];
-  for (let i = 0; i < all.length; i += step) bars.push(all.slice(i, i + step));
-  const counts = bars.map((b) => Object.keys(NAMES).map((k) => orders.filter((x) => x.o.status === k && x.d >= b[0] && x.d <= b.at(-1)).length));
-  const sums = counts.map((c) => c.reduce((s, n) => s + n, 0)), max = Math.max(1, ...sums);
-  $('ctitle').textContent = 'Замовлення · ' + short(from) + (from === to ? '' : ' – ' + short(to));
-  $('legend').replaceChildren(...Object.entries(NAMES).map(([k, n], j) => {
-    const item = el('span');
-    item.append(el('i', '', 's-' + k), el('span', n + ': ' + counts.reduce((s, c) => s + c[j], 0)));
-    return item;
-  }));
-  $('tip').textContent = 'Наведіть або натисніть на стовпчик, щоб побачити деталі';
-  $('chart').replaceChildren(...bars.map((b, k) => {
-    const col = el('button', '', 'col'), stack = el('span', '', 'stack');
-    col.type = 'button';
-    const label = short(b[0]) + (b.length > 1 ? ' – ' + short(b.at(-1)) : '');
-    const info = label + ': ' + (sums[k] ? Object.values(NAMES).map((n, j) => (counts[k][j] ? n.toLowerCase() + ' ' + counts[k][j] : '')).filter(Boolean).join(', ') : 'замовлень немає');
-    col.title = info; col.setAttribute('aria-label', info);
-    col.onmouseenter = col.onfocus = col.onclick = () => { $('tip').textContent = info; };
-    Object.keys(NAMES).forEach((key, j) => {
-      if (!counts[k][j]) return;
-      const seg = el('i', '', 's-' + key); seg.style.height = (counts[k][j] / max * 100) + '%'; stack.append(seg);
-    });
-    // підписи дат через один і рідше, щоб не злипалися
-    const every = Math.ceil(bars.length / 10);
-    col.append(el('b', sums[k] ? String(sums[k]) : ''), stack, el('small', (bars.length - 1 - k) % every ? '' : short(b[0])));
-    return col;
-  }));
 }
 
 // Календар «Свій діапазон»: перший клік — початок, другий — кінець
@@ -394,19 +356,6 @@ async function edit(o) {
   );
   dlg.showModal();
 }
-
-// Щільність таблиць
-let density = 'tight';
-try { density = localStorage.getItem('adm-density') || 'tight'; } catch (e) { /* без пам'яті */ }
-function setDensity(value) {
-  density = value;
-  try { localStorage.setItem('adm-density', value); } catch (e) { /* без пам'яті */ }
-  $('app').classList.toggle('roomy', value === 'roomy');
-  for (const box of document.querySelectorAll('.dens')) {
-    box.replaceChildren(...[['tight', 'Щільний'], ['roomy', 'Просторий']].map(([k, n]) => btn(n, () => setDensity(k), 'd-' + k + (k === value ? ' on' : ''))));
-  }
-}
-setDensity(density);
 
 // Вкладки
 function tab(name) {
