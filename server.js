@@ -71,9 +71,39 @@ function text(res, type, body) {
   res.end(body);
 }
 
+// Замовлення в Telegram (змінні TG_TOKEN і TG_CHAT), не більше 5 за 10 хвилин з однієї адреси
+const TG_URL = process.env.TG_URL || 'https://api.telegram.org';
+const recent = new Map();
+function order(req, res) {
+  if (!process.env.TG_TOKEN || !process.env.TG_CHAT) return send(res, 200, { sent: false });
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',').pop().trim();
+  const now = Date.now();
+  const times = (recent.get(ip) || []).filter((t) => now - t < 600000);
+  if (times.length >= 5) return send(res, 429, { sent: false });
+  recent.set(ip, [...times, now]);
+  let body = '';
+  req.on('data', (d) => { body += d; if (body.length > 20000) req.destroy(); });
+  req.on('end', async () => {
+    try {
+      const text = String(JSON.parse(body).text || '').slice(0, 3900);
+      if (!text) return send(res, 400, { sent: false });
+      const r = await fetch(`${TG_URL}/bot${process.env.TG_TOKEN}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: process.env.TG_CHAT, text }),
+        signal: AbortSignal.timeout(10000),
+      });
+      send(res, 200, { sent: (await r.json()).ok === true });
+    } catch (e) {
+      send(res, 200, { sent: false });
+    }
+  });
+}
+
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/np') return novaPoshta(url.searchParams, res);
+  if (url.pathname === '/order' && req.method === 'POST') return order(req, res);
   if (url.pathname === '/' || url.pathname === '/index.html') return page(res, 200, HOME[0], HOME[1], SITE + '/');
   // /ua/назва-товару відкриває ту саму сторінку з власним заголовком
   const product = url.pathname.match(/^\/ua\/([a-z0-9-]+)\/?$/);

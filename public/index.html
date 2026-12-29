@@ -318,6 +318,25 @@ html body dialog h2.ctitle{text-align:center;margin:0 44px 12px!important;paddin
 html body dialog .csum{text-align:center;font-size:1.15rem;margin:18px 0 10px;align-self:stretch}
 html body dialog .csum b{display:inline-block;margin-left:6px;padding:4px 16px;border-radius:99px;font-size:1.45rem;color:#fff;background:linear-gradient(100deg,#7c5cff,#14b8a6);box-shadow:0 6px 18px #7c5cff55}
 html body dialog .confirm{display:block;margin:0 auto;width:100%;max-width:340px;height:50px;align-self:center;justify-self:center}
+.turtle{overflow:hidden;height:80px;margin:4px 0;border-bottom:2px dashed #8886}
+.turtle svg{width:120px;height:70px;margin-top:10px;animation:crawl 14s linear infinite}
+.turtle .leg{fill:#5fbf77;transform-box:fill-box;transform-origin:50% 10%;animation:step 1.6s ease-in-out infinite}
+.turtle .leg.b{animation-delay:-.8s}
+.turtle .neck{animation:peek 3.2s ease-in-out infinite}
+@keyframes crawl{from{transform:translateX(-120px)}to{transform:translateX(420px)}}
+@keyframes step{50%{transform:rotate(18deg)}}
+@keyframes peek{50%{transform:translateX(4px)}}
+.donemsg{text-align:center;font-size:1.15rem;font-weight:600;margin:14px 0}
+.chosen{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:10px 0}
+.chip{position:relative;width:54px;height:54px;border-radius:12px;background:#fff}
+.chip img,.chip svg{width:100%;height:100%;object-fit:contain;border-radius:12px}
+.chip b{position:absolute;right:-5px;bottom:-5px;padding:1px 6px;border-radius:99px;font-size:.72rem;background:#7c5cff;color:#fff}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid #8885;border-radius:99px;font-size:.85rem}
+.tag svg{width:18px;height:18px;margin:0;fill:none;stroke:currentColor;stroke-width:1.7}
+.acts{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:14px}
+.acts textarea{width:100%}
+.acts .send{display:flex;align-items:center;justify-content:center;width:100%;max-width:300px;height:48px;border-radius:99px;font-weight:600;text-decoration:none;color:#fff;background:linear-gradient(100deg,#7c5cff,#14b8a6)}
+@media(prefers-reduced-motion:reduce){.turtle svg,.turtle .leg,.turtle .neck{animation:none}.turtle svg{margin-left:calc(50% - 60px)}}
 </style>
 </head>
 <body>
@@ -492,6 +511,29 @@ function npAttach(city,post,ways,getWay){
 }
 function xBtn(){const b=btn('✕',()=>dlg.close(),'alt x');b.setAttribute('aria-label','Закрити');return b}
 function totalLine(sum){const h=el('h3','Разом: ','csum');h.append(el('b',money(sum)));return h}
+// Екран після оформлення. Замовлення йде на сервер; якщо він не передав його, покупець надсилає сам
+async function orderDone(text,lines,way,payIcon,pay,sum){
+ const turtle=el('div','','turtle');
+ turtle.innerHTML='<svg viewBox="0 0 120 70" aria-hidden="true"><g class="crawl"><rect class="leg a" x="30" y="46" width="11" height="17" rx="5"/><rect class="leg b" x="70" y="46" width="11" height="17" rx="5"/><path d="M22 50l-12 4 13 3z" fill="#5fbf77"/><g class="neck"><rect x="80" y="36" width="20" height="12" rx="6" fill="#5fbf77"/><circle cx="101" cy="35" r="11" fill="#6fd088"/><circle cx="105" cy="32" r="2.2" fill="#10231a"/><path d="M102 40q4 3 8 0" fill="none" stroke="#10231a" stroke-width="1.6" stroke-linecap="round"/></g><path d="M20 52C22 8 84 8 88 52z" fill="#2f8f57"/><path d="M40 22h28l8 16-10 12H42L32 38zM40 22l-8-4M68 22l8-4M76 38l11 2M32 38l-11 2" fill="none" stroke="#9be0a8" stroke-width="2.5" stroke-linejoin="round"/><rect x="18" y="48" width="72" height="8" rx="4" fill="#c9a86a"/><rect class="leg b" x="40" y="50" width="11" height="15" rx="5"/><rect class="leg a" x="62" y="50" width="11" height="15" rx="5"/></g></svg>';
+ const items=el('div','','chosen');
+ for(const l of lines){
+  const p=P.find(x=>l.includes('[арт. '+x[6]+']'));if(!p)continue;
+  const q=(l.match(/× (\d+)/)||[])[1]||1,c=el('div','','chip');c.innerHTML=p[3];c.title=p[0];c.append(el('b','×'+q));items.append(c);
+ }
+ const meta=el('div','','chosen'),d=el('span','🚚 '+way,'tag'),m=el('span','','tag');
+ if(payIcon)m.append(payIcon.cloneNode(true));m.append(pay);meta.append(d,m,el('span',money(sum),'tag'));
+ const msg=el('p','Надсилаємо замовлення…','donemsg'),acts=el('div','','acts');
+ dlg.replaceChildren(xBtn(),el('h2','Дякуємо!','ctitle'),turtle,msg,items,meta,acts);dlg.scrollTop=0;
+ let sent=false;
+ try{const r=await fetch('/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});sent=r.ok&&(await r.json()).sent===true}catch(e){}
+ if(sent){msg.textContent='Товар невдовзі буде відправлено';return}
+ msg.textContent='Надішліть замовлення продавцю, і ми відправимо товар';
+ const mail=el('a','Надіслати замовлення','send');mail.href='mailto:kontorasystems@gmail.com?subject='+encodeURIComponent('Замовлення CooperStore')+'&body='+encodeURIComponent(text);
+ const copy=btn('Скопіювати',async()=>{
+  try{await navigator.clipboard.writeText(text);copy.textContent='Скопійовано ✓'}
+  catch(e){const out=el('textarea');out.rows=8;out.readOnly=true;out.value=text;acts.append(out);out.select()}},'alt');
+ acts.append(mail,copy);
+}
 function checkout(lines,sum){
  const F=[['name','Ім’я'],['surname','Прізвище'],['phone','Телефон'],['addr','Місто'],['post','Відділення'],['middle','По батькові']];
  const inputs=F.map(([k,t])=>{const i=el('input');i.placeholder=t;i.setAttribute('aria-label',t);i.value=me[k]||'';i.oninput=()=>{me[k]=i.value};return i});
@@ -517,9 +559,7 @@ function checkout(lines,sum){
   if(inputs.slice(0,5).some(i=>!i.value.trim())||!way||!pay){err.textContent='Заповніть усі поля та оберіть доставку й оплату.';return}
   F.forEach(([k],n)=>{me[k]=inputs[n].value.trim();$(k).value=me[k]});
   me.orders=[new Date().toLocaleDateString('uk-UA')+': '+lines.join('\n')+'. Разом '+money(sum),...me.orders.slice(0,9)];store();
-  const out=el('textarea');out.rows=8;out.readOnly=true;
-  out.value='Замовлення:\n'+lines.join('\n')+'\nРазом: '+money(sum)+'\n'+[me.surname,me.name,me.middle].filter(Boolean).join(' ')+', '+me.phone+'\n'+way+', '+me.addr+', '+me.post+'\nОплата: '+pay;
-  dlg.replaceChildren(el('h2','Залишився один крок'),el('p','Скопіюйте текст і надішліть продавцю. Автоматично він поки не надсилається.'),out);dlg.prepend(xBtn());out.select();
+  orderDone('Замовлення:\n'+lines.join('\n')+'\nРазом: '+money(sum)+'\n'+[me.surname,me.name,me.middle].filter(Boolean).join(' ')+', '+me.phone+'\n'+way+', '+me.addr+', '+me.post+'\nОплата: '+pay,lines,way,pays.querySelector('.on svg'),pay,sum);
  });
  ok.classList.add('confirm');
  dlg.replaceChildren(xBtn(),el('h2','Оформлення','ctitle'),...inputs.slice(0,2),inputs[5],inputs[2],el('h3','Служба доставки'),ways,inputs[3],inputs[4],el('h3','Спосіб оплати'),pays,info,totalLine(sum),err,ok);
