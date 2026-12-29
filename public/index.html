@@ -385,6 +385,22 @@ html body #toCart{display:inline-flex;align-items:center;justify-content:center;
 @media(prefers-reduced-motion:reduce){#toCart::before{animation:none}}
 html body header button.lang{margin-left:6px}
 @media(max-width:760px){html body header #moon,html body header #toMe,html body header #toCart,html body header button.lens,html body header button.lang{padding-left:10px;padding-right:10px;min-width:42px;margin-left:0;margin-right:0;font-size:.82rem}}
+html body header #moon,html body header #toMe,html body header #toCart,html body header button.lens,html body header button.lang{height:46px;padding:0 20px;margin:0;border-radius:99px}
+html body header #moon,html body header button.lens,html body header button.lang{min-width:52px;padding:0 16px}
+html body header :has(>#toCart){display:flex;gap:10px;align-items:center}
+html body button{transition:scale .28s cubic-bezier(.34,1.8,.5,1),box-shadow .28s,filter .28s,background-color .2s}
+@media(hover:hover){html body button:hover{scale:1.08;filter:brightness(1.18)}}
+html body button:focus-visible,html body button:active,html body button.press{scale:1.1;filter:brightness(1.25)}
+html body #tabs button:hover,html body #tabs button.press,html body dialog .nplist button:hover{scale:1.03}
+html body .step button:hover,html body .step button.press{scale:1.14}
+@media(max-width:760px){
+header{position:relative}
+html body header button.lang{position:absolute;top:16px;right:16px;min-width:52px}
+html body header :has(>#toCart){width:100%;gap:8px}
+html body header #moon,html body header button.lens{flex:none;min-width:48px;padding:0 12px}
+html body header #toMe,html body header #toCart{flex:1 1 auto;padding:0 12px;font-size:.86rem}
+}
+@media(prefers-reduced-motion:reduce){html body button{transition:none}}
 </style>
 </head>
 <body>
@@ -1015,6 +1031,9 @@ function apply(next){
 }
 $('toCart').parentElement.append(toggle);
 apply(lang);}
+
+// Кнопка трохи «надувається» під пальцем або мишкою
+addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;b.classList.add('press');setTimeout(()=>b.classList.remove('press'),260)},{passive:true});
 </script>
 </body>
 </html>
