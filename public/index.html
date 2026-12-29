@@ -313,6 +313,11 @@ html body .pick .step button{display:flex;align-items:center;justify-content:cen
 html body #prod .pick{width:300px;max-width:100%;margin:8px 0 10px}
 html body #prod button.buy{box-sizing:border-box;display:block;width:300px;max-width:100%;height:44px;margin:0}
 html body .ways button:nth-child(5):last-child{grid-column:1/-1}
+html body dialog button.x{position:sticky;top:0;margin-bottom:-40px!important;z-index:5;align-self:flex-end;justify-self:end;float:right;width:40px;height:40px;min-height:40px;padding:0;margin:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.05rem;flex:none}
+html body dialog h2.ctitle{text-align:center;margin:0 44px 12px!important;padding:0;font-size:1.6rem;line-height:40px;min-height:40px;flex:none;align-self:stretch;justify-self:stretch}
+html body dialog .csum{text-align:center;font-size:1.15rem;margin:18px 0 10px;align-self:stretch}
+html body dialog .csum b{display:inline-block;margin-left:6px;padding:4px 16px;border-radius:99px;font-size:1.45rem;color:#fff;background:linear-gradient(100deg,#7c5cff,#14b8a6);box-shadow:0 6px 18px #7c5cff55}
+html body dialog .confirm{display:block;margin:0 auto;width:100%;max-width:340px;height:50px;align-self:center;justify-self:center}
 </style>
 </head>
 <body>
@@ -485,6 +490,8 @@ function npAttach(city,post,ways,getWay){
  post.addEventListener('input',posts);post.addEventListener('focus',posts);
  ways.addEventListener('click',()=>{ref='';cl.hidden=pl.hidden=true;clearTimeout(timer);seq++;fill(post,'');cities()});
 }
+function xBtn(){const b=btn('✕',()=>dlg.close(),'alt x');b.setAttribute('aria-label','Закрити');return b}
+function totalLine(sum){const h=el('h3','Разом: ','csum');h.append(el('b',money(sum)));return h}
 function checkout(lines,sum){
  const F=[['name','Ім’я'],['surname','Прізвище'],['phone','Телефон'],['addr','Місто'],['post','Відділення'],['middle','По батькові']];
  const inputs=F.map(([k,t])=>{const i=el('input');i.placeholder=t;i.setAttribute('aria-label',t);i.value=me[k]||'';i.oninput=()=>{me[k]=i.value};return i});
@@ -512,9 +519,10 @@ function checkout(lines,sum){
   me.orders=[new Date().toLocaleDateString('uk-UA')+': '+lines.join('\n')+'. Разом '+money(sum),...me.orders.slice(0,9)];store();
   const out=el('textarea');out.rows=8;out.readOnly=true;
   out.value='Замовлення:\n'+lines.join('\n')+'\nРазом: '+money(sum)+'\n'+[me.surname,me.name,me.middle].filter(Boolean).join(' ')+', '+me.phone+'\n'+way+', '+me.addr+', '+me.post+'\nОплата: '+pay;
-  dlg.replaceChildren(el('h2','Залишився один крок'),el('p','Скопіюйте текст і надішліть продавцю. Автоматично він поки не надсилається.'),out,btn('Закрити',()=>dlg.close()));out.select();
+  dlg.replaceChildren(el('h2','Залишився один крок'),el('p','Скопіюйте текст і надішліть продавцю. Автоматично він поки не надсилається.'),out);dlg.prepend(xBtn());out.select();
  });
- dlg.replaceChildren(btn('Закрити',()=>dlg.close(),'alt'),el('h2','Оформлення'),...inputs.slice(0,2),inputs[5],inputs[2],el('h3','Служба доставки'),ways,inputs[3],inputs[4],el('h3','Спосіб оплати'),pays,info,el('h3','Разом: '+money(sum)),err,ok);
+ ok.classList.add('confirm');
+ dlg.replaceChildren(xBtn(),el('h2','Оформлення','ctitle'),...inputs.slice(0,2),inputs[5],inputs[2],el('h3','Служба доставки'),ways,inputs[3],inputs[4],el('h3','Спосіб оплати'),pays,info,totalLine(sum),err,ok);
  ways.firstChild.click();
  npAttach(inputs[3],inputs[4],ways,()=>way);
  dlg.showModal();
