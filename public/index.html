@@ -157,13 +157,17 @@ body{background-image:radial-gradient(circle at 80% 30%,#4a2fa040,transparent 35
 #grid article button.brand{align-self:flex-end;margin-top:auto;padding:5px 14px;font-size:.78rem}
 #grid article button.brand+.row{margin-top:0}
 .player{display:flex;align-items:center;gap:10px;margin:0 auto}
-.player canvas{width:180px;height:40px}
+.player canvas{width:min(300px,62vw);height:48px}
+html body button.music svg{transition:filter .5s,transform .5s}
+html body button.music.on svg{animation:hpbob 2.6s ease-in-out infinite}
+@keyframes hpbob{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-3px) rotate(4deg)}}
+@media(prefers-reduced-motion:reduce){html body button.music.on svg{animation:none}}
 @media(max-width:760px){.player{order:3;width:100%;justify-content:center}}
 html body button.music{width:44px;height:44px;padding:0;font-size:1rem}
 html body button.music{width:52px;height:52px;display:grid;place-items:center}
 button.music svg{width:30px;height:30px;stroke-width:3.5}
 html body button.music,html body button.music.on,html body button.music:hover{background:transparent;border-color:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
-html body button.music.on svg{color:#6ee7d8;filter:drop-shadow(0 0 6px #6ee7d8)}
+html body button.music.on svg{filter:drop-shadow(0 0 9px #8b7cffcc)}
 :root[data-theme="light"] body button.music.on svg{color:#0b6f78}
 html body button.music{background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 html body button.music svg{width:36px;height:36px}
@@ -1082,9 +1086,24 @@ const player=el('div','','player'),eq=el('canvas'),music=btn('▶',()=>{
  const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
  ac=new C();out=ac.createAnalyser();out.fftSize=128;out.smoothingTimeConstant=.75;out.connect(ac.destination);song();music.classList.add('on');music.ariaLabel='Зупинити музику';draw();
 },'music');
-function draw(){const g=eq.getContext('2d'),data=new Uint8Array(32);if(ac){out.getByteFrequencyData(data);raf=requestAnimationFrame(draw)}
- g.clearRect(0,0,eq.width,eq.height);for(let i=0;i<48;i++){const h=4+data[Math.abs(i-23.5)|0]/255*56;g.fillStyle=`hsl(${170+i*4} 85% 60%)`;g.beginPath();g.rect(i*6,(64-h)/2,3,h);g.fill()}}
-music.ariaLabel='Увімкнути музику';music.innerHTML='<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 30v-6a16 16 0 0 1 32 0v6"/><rect x="6" y="28" width="9" height="14" rx="4" fill="currentColor"/><rect x="33" y="28" width="9" height="14" rx="4" fill="currentColor"/></svg>';eq.width=288;eq.height=64;eq.setAttribute('aria-hidden','true');player.append(music,eq);document.querySelector('header .logo').after(player);draw();
+// Плавні хвилі: висота не стрибає за звуком, а м’яко доганяє його
+const soft=new Float32Array(12);let phase=0,level=0;
+function draw(){cancelAnimationFrame(raf);const g=eq.getContext('2d'),W=eq.width,H=eq.height,data=new Uint8Array(64);
+ if(ac)out.getByteFrequencyData(data);
+ let sum=0;for(let i=0;i<12;i++){soft[i]+=(data[i*2]/255-soft[i])*.07;sum+=soft[i]}
+ level+=((ac?.3+sum/12:.12)-level)*.05;if(ac)phase+=.028;
+ g.clearRect(0,0,W,H);g.lineCap='round';
+ const grad=g.createLinearGradient(0,0,W,0);grad.addColorStop(0,'#5eead4');grad.addColorStop(.5,'#8b7cff');grad.addColorStop(1,'#ff7ac0');g.strokeStyle=grad;
+ for(const [amp,freq,speed,alpha,width] of [[1,2.2,1,1,3.2],[.7,3.1,-1.4,.55,2.2],[.45,4.3,1.9,.3,1.6]]){
+  g.globalAlpha=alpha;g.lineWidth=width;g.beginPath();
+  for(let x=0;x<=W;x+=4){const u=x/W,env=Math.sin(Math.PI*u)**2,j=u*11,k=j|0,bass=soft[k]+(soft[Math.min(11,k+1)]-soft[k])*(j-k);
+   g.lineTo(x,H/2+Math.sin(u*Math.PI*2*freq+phase*speed*2)*env*amp*(level*.6+bass*.4)*(H/2-4))}
+  g.stroke();
+ }
+ g.globalAlpha=1;
+ if(ac||level>.13)raf=requestAnimationFrame(draw);
+}
+music.ariaLabel='Увімкнути музику';music.innerHTML='<svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="hpg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5eead4"/><stop offset=".55" stop-color="#8b7cff"/><stop offset="1" stop-color="#ff7ac0"/></linearGradient></defs><path class="band" d="M7 29v-5a17 17 0 0 1 34 0v5" fill="none" stroke="url(#hpg)" stroke-width="3.6" stroke-linecap="round"/><rect x="4" y="26" width="12" height="17" rx="6" fill="url(#hpg)"/><rect x="32" y="26" width="12" height="17" rx="6" fill="url(#hpg)"/><path d="M12.5 30v9M35.5 30v9" stroke="#fff" stroke-opacity=".75" stroke-width="2" stroke-linecap="round"/></svg>';eq.width=360;eq.height=64;eq.setAttribute('aria-hidden','true');player.append(music,eq);document.querySelector('header .logo').after(player);draw();
 let tickAc,lastTick;
 function tick(){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;tickAc=tickAc||new C();tickAc.resume();
  const t=tickAc.currentTime,n=Math.floor(tickAc.sampleRate*.012),buf=tickAc.createBuffer(1,n,tickAc.sampleRate),d=buf.getChannelData(0);
