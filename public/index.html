@@ -986,21 +986,12 @@ giftOffer().then(offer=>{
  let n=Math.random()*BOXES.length|0;if(n===last)n=(n+1)%BOXES.length;try{localStorage.setItem('box',n)}catch(e){}
  g.innerHTML='<svg viewBox="0 0 64 68" aria-hidden="true">'+BOXES[n]+'</svg>';g.dataset.box=n;
  g.style.left=(6+Math.random()*50)+'%';
- let ctx=null,dropped=false;
+ let dropped=false;
  const drop=()=>{if(dropped)return;dropped=true;document.body.append(g);
   // 90% анімації giftfall — мить, коли коробка торкається низу
-  setTimeout(()=>{if(!g.isConnected||g.disabled)return;const r=g.getBoundingClientRect();splashSnow(r.left+r.width/2);if(ctx&&ctx.state==='running')thud(ctx)},matchMedia('(prefers-reduced-motion:reduce)').matches?0:5400)};
- const unlock=()=>{removeEventListener('click',unlock,true);removeEventListener('keydown',unlock,true);const C=window.AudioContext||window.webkitAudioContext;if(C){ctx=new C();ctx.resume();const z=ctx.createBufferSource();z.buffer=ctx.createBuffer(1,1,22050);z.connect(ctx.destination);z.start()}setTimeout(drop,1200)};
- addEventListener('click',unlock,true);addEventListener('keydown',unlock,true);
+  setTimeout(()=>{if(!g.isConnected||g.disabled)return;const r=g.getBoundingClientRect();splashSnow(r.left+r.width/2)},matchMedia('(prefers-reduced-motion:reduce)').matches?0:5400)};
+ setTimeout(drop,3000);
 });
-// Звук коробки: два м’які «шух», як по пухкому снігу
-function thud(c){const t=c.currentTime+.02,sr=c.sampleRate,buf=c.createBuffer(1,sr*.6|0,sr),d=buf.getChannelData(0);
- for(let i=0,last=0;i<d.length;i++){last=(last+Math.random()*2-1)*.5;d[i]=last}
- const shh=(at,len,from,to,vol)=>{const n=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();
-  n.buffer=buf;f.type='bandpass';f.Q.value=.6;f.frequency.setValueAtTime(from,at);f.frequency.exponentialRampToValueAtTime(to,at+len);
-  g.gain.setValueAtTime(.0001,at);g.gain.linearRampToValueAtTime(vol,at+len*.35);g.gain.exponentialRampToValueAtTime(.001,at+len);
-  n.connect(f);f.connect(g);g.connect(c.destination);n.start(at,0,len+.02)};
- shh(t,.3,3200,900,.8);shh(t+.34,.26,2600,800,.5)}
 // Мої замовлення списком: дата, фото, назва, сума, статус
 const STAGES=['Прийнято','В дорозі','Виконано'];
 // статуси замовлень, які продавець змінює в адмінпанелі
