@@ -499,7 +499,9 @@ function goodRow(p) {
   const acts = el('div', '', 'gacts'); const more = btn('✎ Редагувати', () => editProduct(p.sku), 'alt more');
   acts.append(save, reset, more, msg);
   const box = check(picked.has(p.sku), 'Вибрати ' + p.sku, (on) => { tick(p.sku, on); allLabel(); });
-  row.append(box, im, name, el('span', p.sku, 'mono gsku'), old, price, pct, acts);
+  pct.className = 'pill';
+  const uah = (input, cls) => { const w = el('span', '', cls); w.append(input, el('i', 'грн')); return w; };
+  row.append(box, im, name, el('span', p.sku, 'gsku'), uah(old, 'gprice was'), uah(price, 'gprice'), pct, acts);
   return row;
 }
 $('gsearch').oninput = findGoods;
