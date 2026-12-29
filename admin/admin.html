@@ -44,6 +44,13 @@
     <h2>Товари <span id="gcount"></span></h2>
     <p class="hint">Нова ціна — за яку продаєте. Стара — перекреслена (порожньо або 0, щоб не показувати). «Підняти на» збільшує обидві ціни на вибраний відсоток, після цього натисніть OK.</p>
     <input id="gsearch" type="search" placeholder="Пошук: назва або артикул">
+    <div id="allbar">
+      <b id="allname">Підняти на всіх</b>
+      <select id="allpct" aria-label="Відсоток для всіх товарів"><option value="1">+1%</option><option value="2">+2%</option><option value="3" selected>+3%</option><option value="5">+5%</option></select>
+      <button type="button" id="allgo">Застосувати</button>
+      <button type="button" id="allundo" class="alt" hidden>Скасувати останнє</button>
+      <small id="allmsg" role="status"></small>
+    </div>
     <div id="goods"></div>
   </section>
 </div>

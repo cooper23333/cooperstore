@@ -50,6 +50,33 @@ async function setPrice(d, res) {
   send(res, 200, { ok: true, ...priced(p, await prices()) });
 }
 
+// Підняти обидві ціни одразу на багатьох товарах. Відповідь містить попередні значення, щоб можна було скасувати.
+async function bulkPrices(d, res) {
+  const now = await prices();
+  const before = {}, next = [];
+  if (d.restore && typeof d.restore === 'object') {
+    for (const [sku, v] of Object.entries(d.restore).slice(0, CATALOG.length)) {
+      const ok = v === null || (Array.isArray(v) && v.every((n) => Number.isInteger(n) && n >= 0 && n <= 1000000));
+      if (ok && CATALOG.some((p) => p.sku === sku)) next.push([sku, v && [v[0], v[1]]]);
+    }
+  } else {
+    if (![1, 2, 3, 5].includes(d.percent) || !Array.isArray(d.skus)) return send(res, 400, { error: 'Виберіть відсоток' });
+    const wanted = new Set(d.skus);
+    const up = (n) => Math.min(1000000, Math.round(n * (100 + d.percent) / 100));
+    for (const p of CATALOG.filter((x) => wanted.has(x.sku))) {
+      const c = priced(p, now);
+      before[p.sku] = c.changed ? [c.price, c.old] : null;
+      next.push([p.sku, [up(c.price), up(c.old || 0)]]);
+    }
+  }
+  try {
+    for (const [sku, v] of next) await store.setPrice(sku, v);
+  } finally {
+    cache = null;
+  }
+  send(res, 200, { ok: true, count: next.length, before });
+}
+
 // Товари замовлення: назва й ціна беруться з каталогу, а не з браузера покупця
 function items(list, allowPrice, ov) {
   const out = [];
@@ -173,6 +200,7 @@ async function handle(req, res, url) {
       const site = (process.env.SITE_URL || process.env.RENDER_EXTERNAL_URL || 'https://cooperstore.onrender.com').replace(/\/$/, '');
       try { return send(res, 200, { url: await pay.test(site) }); } catch (e) { return send(res, 502, { error: e.message }); }
     }
+    if (p === '/admin/api/prices' && req.method === 'POST') return await bulkPrices(await body(req), res);
     if (p === '/admin/api/price' && req.method === 'POST') return await setPrice(await body(req), res);
     if (p === '/admin/api/order' && req.method === 'POST') return await update(await body(req), res);
     send(res, 404, {});

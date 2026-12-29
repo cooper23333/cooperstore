@@ -316,10 +316,13 @@ function findGoods() {
   let n = 0;
   for (const r of $('goods').children) { r.hidden = !!q && !r.dataset.q.includes(q); if (!r.hidden) n++; }
   $('gcount').textContent = '(' + n + ')';
+  $('allname').textContent = q ? 'Підняти на знайдених (' + n + ')' : 'Підняти на всіх (' + n + ')';
+  $('allgo').disabled = !n;
 }
 function goodRow(p) {
   const row = el('div', '', 'good'), im = el('img'), info = el('div'), msg = el('small');
   row.dataset.q = (p.sku + ' ' + p.name).toLowerCase();
+  row.dataset.sku = p.sku;
   im.src = '/img/' + p.i + '.jpg'; im.alt = ''; im.loading = 'lazy';
   const title = el('p', p.name); title.title = p.name;
   info.append(title, el('small', 'Артикул: ' + p.sku));
@@ -365,6 +368,33 @@ function goodRow(p) {
   return row;
 }
 $('gsearch').oninput = findGoods;
+
+// Масова зміна цін: на всіх товарах або тільки на знайдених пошуком
+let undo = null;
+async function applyAll(payload, done) {
+  $('allgo').disabled = $('allundo').disabled = true;
+  $('allmsg').textContent = 'Зберігаю…';
+  try {
+    const r = await api('prices', payload);
+    undo = payload.restore ? null : r.before;
+    await loadGoods();
+    $('allmsg').textContent = done + ' ' + r.count + ' товарів ✓';
+  } catch (e) { $('allmsg').textContent = e.message; await loadGoods(); }
+  $('allundo').hidden = !undo;
+  $('allgo').disabled = $('allundo').disabled = false;
+}
+$('allgo').onclick = () => {
+  const skus = [...$('goods').children].filter((r) => !r.hidden).map((r) => r.dataset.sku);
+  const percent = Number($('allpct').value), dlg = $('dlg');
+  dlg.replaceChildren(
+    el('h2', 'Підняти ціни на ' + percent + '%?'),
+    el('p', 'Товарів: ' + skus.length + '. Зміняться і нова, і стара ціна.'),
+    btn('OK', () => { dlg.close(); applyAll({ percent, skus }, 'Піднято ціни на'); }, 'ok'), ' ',
+    btn('Скасувати', () => dlg.close(), 'alt'),
+  );
+  dlg.showModal();
+};
+$('allundo').onclick = () => applyAll({ restore: undo }, 'Повернуто ціни на');
 tab('orders');
 
 $('login').onsubmit = async (e) => {

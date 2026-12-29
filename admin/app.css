@@ -51,6 +51,7 @@ dialog label{display:block;font-size:.8rem;opacity:.75;margin-top:8px}
 .good button.round.saved{background:#16a34a;border-color:#4ade80;color:#fff;font-size:1rem;box-shadow:0 0 12px #22c55ecc}
 .gacts{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 @media(max-width:860px){.good{grid-template-columns:44px 1fr 1fr 1fr}.good>div:nth-child(2){grid-column:2/-1}.good label{grid-row:2}.good label:nth-of-type(1){grid-column:2}.gacts{grid-column:1/-1}.good p{white-space:normal}}
+#allbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px}#allbar select{width:auto;padding:7px 10px}
 /* таблиця замовлень */
 #fbar{margin-bottom:6px}
 #cbar{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:10px}#cbar label{display:flex;gap:6px;align-items:center;cursor:pointer}
